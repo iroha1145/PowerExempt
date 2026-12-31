@@ -87,4 +87,8 @@ New-Item -ItemType Directory signing
 
 所有测试默认只用 `Sample.kt` 里编的数据，不连接手机。
 
+## 许可证
+
+本项目以 [GPL-3.0](LICENSE) 发布，Copyright (C) 2026 iroha1145。可以自由使用、修改和再发布，也可以商用；发布修改版或安装包时，要同样以 GPL-3.0 提供完整源码。软件按现状提供，不作任何担保。
+
 用到的主要开源项目：[Miuix](https://github.com/compose-miuix-ui/miuix)、[Compose Multiplatform](https://github.com/JetBrains/compose-multiplatform)、[Shizuku API](https://github.com/RikkaApps/Shizuku-API)、[Robolectric](https://github.com/robolectric/robolectric)。它们和预览字体 Noto Sans SC 各自沿用原来的许可证。
