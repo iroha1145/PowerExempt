@@ -1,0 +1,38 @@
+#!/bin/sh
+# 由 shrunk.sh 复制成模拟系统命令，默认使用 Sample 生成的数据。
+name=$(basename "$0")
+[ "$1" = -t ] && shift 2
+case "$name $*" in
+  "dumpsys batterystats --usage") f=输出/Usage ;;
+  "dumpsys batterystats -c") f=原始/电池checkin ;;
+  "dumpsys batterystats --power-profile") f=输出/PowerProfile ;;
+  "dumpsys batterystats --history") f=原始/电池历史 ;;
+  "dumpsys alarm") f=原始/闹钟 ;;
+  "dumpsys deviceidle") f=原始/deviceidle ;;
+  "dumpsys deviceidle whitelist") f=输出/IdleWhitelist ;;
+  "dumpsys smartpower policy") f=输出/SmartPower ;;
+  "dumpsys activity lru") f=输出/Lru ;;
+  "dumpsys activity services") f=输出/Services ;;
+  "dumpsys greezer") f=原始/greezer ;;
+  "dumpsys notification") f=原始/通知 ;;
+  "dumpsys bluetooth_manager") f=原始/蓝牙 ;;
+  "dumpsys meminfo -c") f=输出/Memory ;;
+  "pm list packages -U") f=输出/Packages ;;
+  "pm list packages -U -u") f=输出/AllPackages ;;
+  "pm list packages -3") f=输出/ThirdParty ;;
+  "pm query-receivers --brief -a com.xiaomi.mipush.RECEIVE_MESSAGE") f=输出/MiPush ;;
+  "am get-standby-bucket") f=输出/Buckets ;;
+  "cmd appops query-op 10008 allow") f=输出/AutoStart ;;
+  "cmd appops query-op RUN_ANY_IN_BACKGROUND ignore") f=输出/RunAny ;;
+  "cmd netpolicy list restrict-background-whitelist") f=输出/DataAllowed ;;
+  "cmd netpolicy list restrict-background-blacklist") f=输出/DataDenied ;;
+  "settings get secure immobulus_mode_switch_restrict") f=输出/Immobulus ;;
+  "settings get global location_ignore_settings_package_whitelist") f=输出/LocationBypass ;;
+  "logcat -b events -d -v epoch") f=原始/事件日志 ;;
+  *) printf 'ERROR unknown %s %s\n' "$name" "$*" >> "$FAKE_LOG"; exit 125 ;;
+esac
+if ! cat "$PHONE/$f.txt"; then
+  printf 'ERROR input %s %s\n' "$name" "$*" >> "$FAKE_LOG"
+  exit 125
+fi
+printf '%s %s\n' "$name" "$*" >> "$FAKE_LOG"

@@ -1,0 +1,17 @@
+# 只放行下面列出的内容。手机数据、签名、依赖、安装包和内部记录都留在本机。
+/*
+!/.gitattributes
+!/.gitignore
+!/README.md
+!/LICENSE
+!/docs/
+!/src/
+!/tools/
+
+*.apk
+*.jks
+*.keystore
+*.p12
+password.txt
+__pycache__/
+*.pyc

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window</item>
+        <item name="android:windowSplashScreenBackground">@color/window</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">always</item>
+        <!-- 深浅色和玻璃均由应用自己的主题绘制，避免系统再次反转。 -->
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
+</resources>
