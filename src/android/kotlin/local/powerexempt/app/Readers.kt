@@ -220,7 +220,7 @@ class Conversation(input: InputStream, output: OutputStream, private val end: ()
     }
 }
 
-/** 用 su 启动 [CommandProcess] 读取。建出来就会请求 root，所以只在用户点了按钮之后才建。 */
+/** 用 su 启动 [CommandProcess] 读取。建出来就会请求 root，所以只在用户点了按钮，或者以前读成过时才建。 */
 class RootReader(context: Context) : Reader {
     private val process = try {
         ProcessBuilder("su", "-c", commandLine(context)).start()
@@ -228,9 +228,13 @@ class RootReader(context: Context) : Reader {
         throw ReadFailure("没有取得 root 权限", NO_ROOT)
     }
     private val talk = Conversation(process.inputStream, process.outputStream, ::close)
-    private var answered = false
+    @Volatile private var closed = false
 
-    val alive get() = process.isAlive
+    /** 读成过，说明 root 放行了。 */
+    var answered = false
+        private set
+
+    val alive get() = !closed && process.isAlive
 
     override suspend fun read(queries: List<Query>): Output = try {
         talk.ask(queries).also { answered = true }
@@ -239,5 +243,8 @@ class RootReader(context: Context) : Reader {
         throw if (answered) ReadFailure("root 进程断开了", "点刷新会重新请求 root。") else ReadFailure("没有取得 root 权限", NO_ROOT)
     }
 
-    fun close() = process.destroy()
+    fun close() {
+        closed = true
+        process.destroy()
+    }
 }

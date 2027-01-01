@@ -70,7 +70,7 @@ private fun LazyListScope.settings(source: Source, ui: UiState) {
     item("refresh") { AutoRefresh(source) }
     item("access") {
         Section("读取方式") {
-            Note("三种方式执行的是同一组只读查询，不改动系统设置，数据也不会传出手机。用无线调试或免 root 的 Shizuku 时，重启手机后要重新打开。")
+            Note("三种方式执行的是同一组只读查询，不改动系统设置，数据也不会传出手机。用哪种读成了就记住，下次打开直接用。用无线调试或免 root 的 Shizuku 时，重启手机后要重新打开。")
             Note("用无线调试连上一次后，会在后台留一个只读的服务，之后刷新直接找它，不用再连，系统也就不会反复弹“已连接到无线调试”。更新应用、重启手机、把调试全关掉，或者一周没有读过，要再连一次。", Modifier.padding(top = 8.dp))
             for (way in Way.entries) {
                 Hairline(Modifier.padding(top = 12.dp))

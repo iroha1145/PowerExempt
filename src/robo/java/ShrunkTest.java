@@ -11,6 +11,7 @@ import java.io.FileOutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import local.powerexempt.app.MainActivity;
@@ -38,7 +39,7 @@ public class ShrunkTest {
 
     @Test
     public void readsThroughRoot() throws Exception {
-        expected = Files.readAllLines(Path.of(System.getProperty("expectedCommands")));
+        expected = new ArrayList<>(Files.readAllLines(Path.of(System.getProperty("expectedCommands"))));
         assertEquals(28, expected.size());
         assertEquals(26L, expected.stream().distinct().count());
         assertEquals(List.of("dumpsys batterystats --history", "logcat -b events -d -v epoch", "dumpsys meminfo -c"), expected.subList(25, 28));
@@ -64,7 +65,7 @@ public class ShrunkTest {
         shot("压缩-4-进程");
         assertCommands("进程截图后", 28);
         reopensAfterBeingKilled();
-        System.out.println("压缩测试通过，28 次查询、26 种底层命令，含进程日志和内存。");
+        System.out.println("压缩测试通过，28 次查询、26 种底层命令，含进程日志和内存；重开后自动重读 25 条。");
     }
 
     /** 在后台被系统回收后再打开：界面状态真的写成字节再读回来。少留了 Parcelable 的 CREATOR 时，这里会闪退。 */
@@ -81,7 +82,9 @@ public class ShrunkTest {
         in.setDataPosition(0);
         controller = Robolectric.buildActivity(MainActivity.class).setup(in.readBundle(MainActivity.class.getClassLoader()));
         activity = controller.get();
-        pass(3);
+        // root 读成过，再打开不用点，自动重读首屏那 25 条。
+        for (int i = 0; i < 25; i++) expected.add(expected.get(i));
+        waitForQueries("重开", 53);
         shot("压缩-5-回收后重开");
         in.recycle();
     }

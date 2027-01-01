@@ -113,8 +113,11 @@ class Session(private val app: Application) : AndroidViewModel(app), Source {
     /** 按需读取沿用当前报告的来源。报告是存下来的旧数据时为空，等新的读来再说。 */
     private var reportReader: Reader? = null
 
-    /** 接下来用哪条路，空着就看 Shizuku 在不在。选定后下次打开还用它，root 除外：每次都要用户自己点。 */
+    /** 接下来用哪条路，空着就看 Shizuku 在不在。读成过的会记下，下次打开直接用。 */
     private var chosen = Way.entries.firstOrNull { it.name == settings.getString(WAY, null) }
+
+    /** 用 root 读成过，不用等用户点就能请求。刚被拒绝的不算，不然关掉授权弹窗又会弹出来。 */
+    private var rooted = chosen == Way.Root
 
     /** 界面看得见时才去读，免得读到一半进程被系统冻住。 */
     private var visible by mutableStateOf(false)
@@ -199,7 +202,7 @@ class Session(private val app: Application) : AndroidViewModel(app), Source {
     private fun resume() {
         lastBackground = RefreshJob.last(app)
         // 重启或者强行停止以后，排好的任务就没了。
-        RefreshJob.schedule(app, root = way == Way.Root)
+        RefreshJob.schedule(app)
         followTheme()
         if (battery == null) viewModelScope.launch { readBattery() }
         if (noticeBlocked && PairingService.canNotify(app)) noticeBlocked = false
@@ -218,10 +221,11 @@ class Session(private val app: Application) : AndroidViewModel(app), Source {
             // 离开时读到一半，进程可能被冻了很久，读到的已经不新了。
             if (autoSince?.let(::old) == true) {
                 job?.cancel()
+                // 读到一半的进程不能接着用。
+                if (chosen == Way.Root) root?.close()
                 start(ask = false)
             }
-        } else if (due(again) && (chosen != Way.Root || root?.alive == true)) {
-            // root 进程没了就不自动刷新，重新请求要由用户来点。
+        } else if (due(again) && (chosen != Way.Root || rooted || root?.alive == true)) {
             start(ask = false)
         }
         if (job?.isActive != true) loadOwed()
@@ -293,7 +297,7 @@ class Session(private val app: Application) : AndroidViewModel(app), Source {
     override fun refreshEvery(every: Every) {
         this.every = every
         RefreshJob.set(app, every)
-        RefreshJob.schedule(app, root = way == Way.Root)
+        RefreshJob.schedule(app)
     }
 
     override fun startPairing() {
@@ -339,8 +343,9 @@ class Session(private val app: Application) : AndroidViewModel(app), Source {
                 if (report == null) withContext(Dispatchers.IO) { Snapshots.read(app) }?.let { showSaved(it) }
                 load(connect(ask))
                 way = chosen
+                rooted = way == Way.Root
                 remember()
-                RefreshJob.schedule(app, root = way == Way.Root)
+                RefreshJob.schedule(app)
                 // 改用别的读法以后，就不该再留着它。附加数据可能还在用它读，等读完再停。
                 if (way != Way.Wireless) reading.withLock { wireless?.stop() }
                 null
@@ -351,10 +356,11 @@ class Session(private val app: Application) : AndroidViewModel(app), Source {
             }
             busy = null
             if (failure == null) return@launch
+            if (chosen == Way.Root && root?.answered == false) rooted = false
             val shown = failure.problem(chosen)
             if (report == null) {
                 problem = shown
-                missed = !visible && chosen == Way.Wireless
+                missed = !visible
                 return@launch
             }
             // 已经有数据时留着旧的，概览里会写明没刷新成。换读法没换成，刷新时还用原来的。
@@ -377,10 +383,8 @@ class Session(private val app: Application) : AndroidViewModel(app), Source {
         }
     }
 
-    /** 记下现在的读法，下次打开和后台都用它。root 每次都要用户点，不记。 */
-    private fun remember() {
-        if (way != Way.Root) settings.edit { putString(WAY, way?.name) }
-    }
+    /** 记下现在的读法，下次打开和后台都用它。 */
+    private fun remember() = settings.edit { putString(WAY, way?.name) }
 
     /** 用户点了以后马上离开的，等到要请求授权时就算了，不在后台弹出来。 */
     private fun stillHere() {
@@ -414,7 +418,7 @@ class Session(private val app: Application) : AndroidViewModel(app), Source {
 
     private suspend fun connectRoot(ask: Boolean): Reader {
         root?.let { if (it.alive) return it }
-        if (!ask) throw ReadFailure("root 进程断开了", "点刷新会重新请求 root。")
+        if (!ask && !rooted) throw ReadFailure("root 进程断开了", "点刷新会重新请求 root。")
         stillHere()
         // 进程一建出来就要记下，否则这时关掉界面，就没人结束它了。
         return withContext(NonCancellable + Dispatchers.IO) {
@@ -460,13 +464,12 @@ class Session(private val app: Application) : AndroidViewModel(app), Source {
         busy = "正在整理…"
         val fresh = output.report(::labelOf)
         show(fresh, at, reader, extras.mapNotNull { extra -> prepare(extra, fresh, output)?.let { extra to it } })
-        // root 每次都要用户点，下次打开也不会自动读，存了旧的反而挡住让人选读法的页面。
-        if (reader !is RootReader) viewModelScope.launch(Dispatchers.IO) { Snapshots.save(app, Snapshot(at, output)) }
+        viewModelScope.launch(Dispatchers.IO) { Snapshots.save(app, Snapshot(at, output)) }
     }
 
     /** 先用存下来的数据顶上，新的读来就换掉。比手上的旧，或者看不懂，就不用。 */
     private suspend fun showSaved(saved: Snapshot) {
-        if (chosen == null || chosen == Way.Root) return
+        if (chosen == null || chosen == Way.Root && !rooted) return
         if (saved.at <= (readAt ?: 0)) return
         val old = try {
             saved.output.report(::labelOf)

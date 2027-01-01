@@ -51,6 +51,16 @@ done
 # 假的 am，只把参数印出来；timeout 放在当前目录，免得用到 Windows 自带的同名程序。
 cp /usr/bin/timeout.exe "$OUT/bin/"
 printf '#!/bin/sh\necho "am $*"\n' > $OUT/bin/am; chmod +x $OUT/bin/am
+# 假的 su 就是 sh，app_process 换成电脑上的 java。只给名字里带 Root 的测试用，别的测试里没有 root。
+rm -rf build/robo/su; mkdir -p build/robo/su; cp /usr/bin/sh.exe build/robo/su/su.exe
+cat > build/robo/su/app_process <<'E'
+#!/bin/sh
+echo asked >> "$SU_DIR/asked"
+[ -e "$SU_DIR/deny" ] && exit 1
+exec "$TEST_JAVA" -cp "$TEST_JAR" local.powerexempt.app.FakeRoot "$TEST_PHONE"
+E
+chmod +x build/robo/su/app_process
+export TEST_JAVA="$JAVA_HOME/bin/java" TEST_JAR="$W/$OUT/classes;$CP" TEST_PHONE="$PHONE/输出"
 # 这个变量会让 Windows 不在当前目录里找程序
 unset NoDefaultCurrentDirectoryInExePath
 export PATH="$(cygpath -u "$PWD")/$OUT/bin:$PATH"; LOGS="$PWD/$OUT"; cd "$OUT/bin"
@@ -67,8 +77,9 @@ wait_test() {
 }
 for i in "${!tests[@]}"; do
   if (( i >= jobs )); then wait_test "$((i - jobs))"; fi
-  t=${tests[i]}
-  timeout 240 "$JAVA_HOME/bin/java" -Xmx1500m -XX:ActiveProcessorCount=4 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 -Drobolectric.offline=true -Drobolectric.dependency.dir="$W/$LIBS/sdk" \
+  t=${tests[i]} SU=
+  if [[ $t == *Root* ]]; then SU="$LOGS/su:"; mkdir -p "$LOGS/su/$t"; fi
+  PATH="$SU$PATH" SU_DIR="${SU:+$W/$OUT/su/$t}" timeout 240 "$JAVA_HOME/bin/java" -Xmx1500m -XX:ActiveProcessorCount=4 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 -Drobolectric.offline=true -Drobolectric.dependency.dir="$W/$LIBS/sdk" \
     -Drobolectric.usePreinstrumentedJars=false -Drobolectric.pixelCopyRenderMode=hardware -Dphone="$PHONE/输出" -Dshots="$W/$OUT/shots" \
     --add-opens java.base/java.lang=ALL-UNNAMED --add-opens java.base/java.util=ALL-UNNAMED --add-opens java.base/java.io=ALL-UNNAMED -cp "$W/$OUT/classes;$CP;$W/.deps/tools/android-all-17.jar" One "$t" > "$LOGS/$t.log" 2>&1 &
   pids+=($!)

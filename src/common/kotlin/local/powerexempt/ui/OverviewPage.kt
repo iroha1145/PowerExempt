@@ -421,7 +421,7 @@ private fun Unavailable(source: Source, ui: UiState) {
             SceneButton(spaced("改用${way.label}"), Modifier.weight(1f)) { source.use(way) }
         }
     }
-    SceneNote("只执行固定的只读命令，点了才会请求 root", Modifier.padding(top = 12.dp))
+    SceneNote("只执行固定的只读命令，选了 root 才会请求", Modifier.padding(top = 12.dp))
 }
 
 @Composable

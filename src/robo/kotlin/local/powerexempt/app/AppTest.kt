@@ -61,6 +61,7 @@ import local.powerexempt.ui.Page
 import local.powerexempt.ui.PairStep
 import local.powerexempt.ui.Tab
 import local.powerexempt.ui.Way
+import moe.shizuku.server.IShizukuApplication
 import moe.shizuku.server.IShizukuService
 import moe.shizuku.server.IShizukuServiceConnection
 import org.junit.Assert.assertEquals
@@ -1135,15 +1136,96 @@ class AppTest {
         settle()
         assertEquals(listOf(60L), minutes())
         shot("设置")
-        RefreshJob.schedule(activity, root = true)
+        fun choose(way: Way) {
+            activity.getSharedPreferences(SETTINGS, Context.MODE_PRIVATE).edit().putString(WAY, way.name).commit()
+            RefreshJob.schedule(activity)
+        }
+        choose(Way.Root)
         assertEquals("root 不在后台读", emptyList<Long>(), minutes())
-        RefreshJob.schedule(activity, root = false)
+        choose(Way.Wireless)
         assertEquals(listOf(60L), minutes())
         session.refreshEvery(local.powerexempt.ui.Every.Off)
         assertEquals(emptyList<Long>(), minutes())
         session.refresh()
         waitFor("再读一次") { session.busy == null }
         assertEquals("关了以后刷新不会又打开", emptyList<Long>(), minutes())
+    }
+
+    /** robo.sh 给名字里带 Root 的测试备了一个假的 su。它每被叫一次就记一行，有 deny 这个文件时拒绝。 */
+    private val su = System.getenv("SU_DIR")?.let(::File)
+    private val suAsked get() = File(su, "asked").let { if (it.exists()) it.readLines().size else 0 }
+
+    /** root 读成过一次以后，再打开不用点，直接显示上次的并自动去读。 */
+    @Test
+    fun openingWithRootNeedsNoTap() {
+        val app = RuntimeEnvironment.getApplication()
+        open(OUTER)
+        waitFor("提示") { session.problem != null }
+        assertEquals("还差一次授权", session.problem!!.title)
+        assertEquals("没点过就不请求 root", 0, suAsked)
+        session.use(Way.Root)
+        waitFor("用 root 读完") { session.report != null && session.busy == null }
+        assertEquals(Way.Root, session.way)
+        waitFor("存好") { Snapshots.read(app) != null }
+        val saved = session.readAt!!
+        assertTrue("root 不在后台读", app.getSystemService(android.app.job.JobScheduler::class.java).allPendingJobs.isEmpty())
+        controller.pause().stop().destroy()
+        open(OUTER)
+        waitFor("再打开，自动读到新的") {
+            assertNull("不能再让用户选", session.problem)
+            session.report != null && session.busy == null && session.readAt!! > saved
+        }
+        assertEquals(Way.Root, session.way)
+        assertEquals(2, suAsked)
+        leave()
+        age(60_000)
+        val before = session.report
+        comeBack()
+        waitFor("回到前台也自动读") { session.report !== before && session.busy == null }
+        assertEquals("进程还在就不用再请求", 2, suAsked)
+    }
+
+    /** 以前放行过、现在被拒绝：打开时试一次，之后要用户点了才再请求，不能每次回来都弹授权。 */
+    @Test
+    fun refusedRootIsNotAskedAgainUntilTapped() {
+        val app = RuntimeEnvironment.getApplication()
+        app.getSharedPreferences(SETTINGS, Context.MODE_PRIVATE).edit().putString(WAY, Way.Root.name).commit()
+        val deny = File(su, "deny").apply { writeText("") }
+        open(OUTER)
+        waitFor("提示") { session.problem != null }
+        assertEquals("没有取得 root 权限", session.problem!!.title)
+        assertEquals("还能换别的读法", listOf(Way.Wireless, Way.Shizuku), session.problem!!.others)
+        assertEquals(1, suAsked)
+        leave()
+        Session::class.java.getDeclaredField("triedAt").apply { isAccessible = true }.setLong(session, 0)
+        comeBack()
+        settle(3_000)
+        assertEquals("回来时不自己请求", 1, suAsked)
+        assertNotNull(session.problem)
+        deny.delete()
+        session.refresh()
+        waitFor("点了重试，这次放行") { session.report != null && session.busy == null }
+        assertEquals(2, suAsked)
+    }
+
+    /** Shizuku 来晚了会自动接着读；读到一半离开、没读成的，回来也自动再读。都不用点。 */
+    @Test
+    fun lateShizukuNeedsNoTap() {
+        val app = RuntimeEnvironment.getApplication()
+        app.getSharedPreferences(SETTINGS, Context.MODE_PRIVATE).edit().putString(WAY, Way.Shizuku.name).commit()
+        install(ShizukuReader.MANAGER, "Shizuku", Color.BLUE)
+        open(OUTER)
+        waitFor("等不到 Shizuku") { session.problem != null }
+        assertEquals("Shizuku 未运行", session.problem!!.title)
+        val shizuku = FakeShizuku()
+        shizuku.connect()
+        waitFor("来了就去读") { shizuku.asked == 1 }
+        assertNull(session.problem)
+        leave()
+        settle(16_000)
+        assertEquals("Shizuku 没有响应", session.problem!!.title)
+        comeBack()
+        waitFor("回来再读") { shizuku.asked == 2 }
     }
 
     @Test
@@ -1188,12 +1270,15 @@ class AppTest {
         private val waiting = linkedMapOf<String, IShizukuServiceConnection>()
         var stuck = false
 
+        /** 让它启动过几次读取服务。 */
+        var asked = 0
+
         private fun key(args: Bundle) = args.getString(ShizukuApiConstants.USER_SERVICE_ARG_TAG)
             ?: args.getParcelable(ShizukuApiConstants.USER_SERVICE_ARG_COMPONENT, android.content.ComponentName::class.java)!!.className
 
         private val server = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(IShizukuService::class.java)) { _, method, args ->
             when (method.name) {
-                "addUserService" -> 0.also { waiting.putIfAbsent(key(args[1] as Bundle), args[0] as IShizukuServiceConnection) }
+                "addUserService" -> 0.also { asked++; waiting.putIfAbsent(key(args[1] as Bundle), args[0] as IShizukuServiceConnection) }
                 "removeUserService" -> 0.also { waiting.remove(key(args[1] as Bundle)) }
                 "getVersion", "getUid", "checkPermission" -> 13
                 "asBinder" -> binder
@@ -1201,7 +1286,20 @@ class AppTest {
                 else -> null
             }
         } as IShizukuService
-        private val binder: Binder = Binder().apply { attachInterface(server, "moe.shizuku.server.IShizukuService") }
+        private val binder: Binder = object : Binder() {
+            /** 应用收到接口后先来登记，登记好了才算能用。别的调用都走 [server]。 */
+            override fun onTransact(code: Int, data: android.os.Parcel, reply: android.os.Parcel?, flags: Int): Boolean {
+                if (code != 18) return super.onTransact(code, data, reply, flags)
+                data.enforceInterface("moe.shizuku.server.IShizukuService")
+                val granted = Bundle().apply {
+                    putInt(ShizukuApiConstants.BIND_APPLICATION_SERVER_VERSION, 13)
+                    putBoolean(ShizukuApiConstants.BIND_APPLICATION_PERMISSION_GRANTED, true)
+                }
+                IShizukuApplication.Stub.asInterface(data.readStrongBinder()).bindApplication(granted)
+                reply!!.writeNoException()
+                return true
+            }
+        }.apply { attachInterface(server, "moe.shizuku.server.IShizukuService") }
 
         fun connect() = Shizuku.onBinderReceived(binder, "local.powerexempt.hyper")
 
@@ -1261,5 +1359,13 @@ class AppTest {
         val rows = before.height - 70 until before.height - 8
         val changed = rows.sumOf { y -> (0 until before.width).count { x -> before.getPixel(x, y) != after.getPixel(x, y) } }
         assertTrue("底栏有 $changed 个像素变了", changed < 40)
+    }
+}
+
+/** 代替安装包里的 [CommandProcess]，直接拿样例回答。 */
+object FakeRoot {
+    @JvmStatic
+    fun main(args: Array<String>) = answer(System.`in`, java.io.FileOutputStream(java.io.FileDescriptor.out)) { name ->
+        "${File(args[0], "$name.txt").readText().trimEnd('\n')}\n\u0004DONE".toByteArray()
     }
 }

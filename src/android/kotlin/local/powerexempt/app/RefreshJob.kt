@@ -31,7 +31,7 @@ private const val BINDER_MS = 10_000L
 
 /**
  * 应用不在屏幕上时，由系统定时叫起来读一次，存好就结束。
- * 只走已经放行的路，不弹提示也不请求授权：无线调试只找后台留着的服务，不重新连接；root 每次都要用户点，所以不读。
+ * 只走已经放行的路，不弹提示也不请求授权：无线调试只找后台留着的服务，不重新连接；root 管理器每次都可能弹提示，所以不读。
  */
 class RefreshJob : JobService() {
     private val scope = MainScope()
@@ -110,11 +110,12 @@ class RefreshJob : JobService() {
 
         fun set(context: Context, every: Every) = settings(context).edit { putString(EVERY, every.name) }
 
-        /** 按设置排上定时任务，还没读成过，或者正在用 [root] 时不排。已经排好的不动，不然每打开一次应用，周期就从头算。 */
-        fun schedule(context: Context, root: Boolean) {
+        /** 按设置排上定时任务，还没读成过，或者正在用 root 时不排。已经排好的不动，不然每打开一次应用，周期就从头算。 */
+        fun schedule(context: Context) {
             val jobs = context.getSystemService(JobScheduler::class.java)
             val every = every(context)
-            if (every == Every.Off || root || settings(context).getString(WAY, null) == null) return jobs.cancel(ID)
+            val way = settings(context).getString(WAY, null)
+            if (every == Every.Off || way == null || way == Way.Root.name) return jobs.cancel(ID)
             val period = TimeUnit.MINUTES.toMillis(every.minutes.toLong())
             if (jobs.getPendingJob(ID)?.intervalMillis == period) return
             // 只在每个周期的后三分之一里跑，免得两次挨在一起。
