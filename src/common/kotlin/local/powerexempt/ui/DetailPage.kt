@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import local.powerexempt.data.Alarm
 import local.powerexempt.data.AppUsage
+import local.powerexempt.data.NONE
 import local.powerexempt.data.ProcessLog
 import local.powerexempt.data.ProcessStates
 import local.powerexempt.data.PushChannel
@@ -210,7 +211,7 @@ private fun Summary(app: AppUsage, report: Report) = Section("重点速览") {
     Metrics {
         Metric(if (rank > 0) "#$rank" else "—", if (rank > 0) "/ ${ranked.size}" else "", "全机排名")
         Metric(percent(app.totalMah, report.drainMah).removeSuffix("%"), "%", "占已用电量")
-        Metric(mah(app.screenOffMah), "mAh", "熄屏耗电")
+        Metric(if (report.system.hasScreenSplit) mah(app.screenOffMah) else NONE, "mAh", "熄屏耗电")
     }
     val notes = remember(app, report) { readings(app, report) }
     if (notes.isNotEmpty()) {
@@ -247,7 +248,7 @@ private fun LazyListScope.power(app: AppUsage, report: Report) {
     val whole = app.whole
     if (app.totalMah > 0) item { Summary(app, report) }
     if (whole != null) {
-        item { Section("共享 UID 分摊") { Estimate(app, whole) } }
+        item { Section("共享 UID 分摊") { Estimate(app, whole, report) } }
         item {
             Section((if (app.unattributed) "未归属进程" else "归属进程") + "（${app.processCpuMs.size}）") {
                 if (app.processCpuMs.isEmpty()) Note("无运行进程记录")
@@ -268,7 +269,7 @@ private fun LazyListScope.power(app: AppUsage, report: Report) {
                         val time = app.stateMs[state]?.takeIf { it >= 1_000L && !app.estimated }?.let(::duration)
                         ValueRow(name, mah(app.state(state)), detail = time, valueWidth = 52.dp)
                     }
-                    val cpuNote = report.system.cpuEstimated && "cpu" in app.components && (app.stateMs["fg"] ?: 0L) > 0
+                    val cpuNote = report.system.cpuEstimated && app.screenOnCpuMah > 0
                     val chargingTime = !app.estimated && app.stateMs.values.sum() > report.batteryMs + 60_000
                     if (cpuNote || chargingTime) {
                         Gap(6.dp)
@@ -445,7 +446,7 @@ private fun Network(app: AppUsage, report: Report, scope: String) = Section("网
 }
 
 @Composable
-private fun Estimate(app: AppUsage, whole: AppUsage) {
+private fun Estimate(app: AppUsage, whole: AppUsage, report: Report) {
     val uid = uidText(app.uid)
     val share = percent(app.cpuMs.toDouble(), app.uidCpuMs.toDouble())
     Note(
@@ -458,7 +459,7 @@ private fun Estimate(app: AppUsage, whole: AppUsage) {
     Gap(8.dp)
     ValueRow("$uid 总耗电", "${mah(whole.totalMah)} mAh")
     ValueRow("其中 CPU", "${mah(whole.components["cpu"] ?: 0.0)} mAh")
-    ValueRow("其中熄屏", "${mah(whole.screenOffMah)} mAh")
+    if (report.system.hasScreenSplit) ValueRow("其中熄屏", "${mah(whole.screenOffMah)} mAh")
     ValueRow(if (app.unattributed) "未归属进程 CPU" else "本包进程 CPU", fineDuration(app.cpuMs), detail = share)
     ValueRow("$uid 进程总 CPU", fineDuration(app.uidCpuMs))
 }

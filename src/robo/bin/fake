@@ -2,6 +2,14 @@
 # 由 shrunk.sh 复制成模拟系统命令，默认使用 Sample 生成的数据。
 name=$(basename "$0")
 [ "$1" = -t ] && shift 2
+if [ -n "$OLD_SYSTEM" ]; then
+  # 像安卓 13 初版那样：不认 --usage，同样的内容要从完整输出里找。
+  case "$name $*" in
+    "dumpsys batterystats --usage") printf 'Unknown option: --usage\nBattery stats (batterystats) dump options:\n  [--checkin] [--charged]\n' ;;
+    "dumpsys batterystats --charged") printf 'Statistics since last charge:\n  Time on battery: 1h\n\n'; cat "$PHONE/输出/Usage.txt"; printf '\n  Per-app mobile ms per packet:\n    UID u0a1: 9\n' ;;
+  esac
+  exit
+fi
 case "$name $*" in
   "dumpsys batterystats --usage") f=输出/Usage ;;
   "dumpsys batterystats -c") f=原始/电池checkin ;;

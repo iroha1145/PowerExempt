@@ -13,7 +13,9 @@ private val UserUid = Regex("""^u(\d+)(ai|[aisp])(\d+)(?:[ip]-?\d+)?$""")
 
 private val Capacity = Regex("""Capacity: ([\d.]+), Computed drain: ([\d.]+)""")
 // 厂商自己加的部件用大写，比如 Pixel 的 GPU 和 TPU。
-private val GlobalLine = Regex("""^\s+([A-Za-z_]\w*): ([\d.]+) apps: ([\d.]+)""")
+private val GlobalLine = Regex("""^\s+([A-Za-z_]\w*): ([\d.]+)(?: \[[^]]*])? apps: ([\d.]+)""")
+// 旧系统会另列各进程状态的，如“cpu(fg)”，已经算在总数里。
+private val GlobalByState = Regex("""^\s+[A-Za-z_]\w*\(\w+\): """)
 private val UidLine = Regex("""^\s+UID (\S+): ([\d.]+)(.*)$""")
 
 /** 有没有哪个应用用过电。刚清零时没有，这时的输出不值得留。 */
@@ -251,6 +253,15 @@ class Parser(private val output: Map<Query, List<String>>, private val labelOf: 
             }
             hardwareMs.clear()
         }
+        fun addComponents(app: AppUsage, text: String) {
+            for (m in ComponentTotal.findAll(text)) {
+                app.components.add(m.groupValues[1], m.groupValues[2].toDouble())
+                HardwareNames[m.groupValues[1]]?.let { hardwareMs[it] = parseDuration(m.groupValues[3]) }
+            }
+            for (m in ComponentByState.findAll(text)) {
+                app.stateComponents.getOrPut(m.groupValues[2]) { linkedMapOf() }.add(m.groupValues[1], m.groupValues[3].toDouble())
+            }
+        }
         for (line in lines(Query.Usage)) {
             if (line.trim() == "Global") {
                 inGlobal = true
@@ -273,6 +284,7 @@ class Parser(private val output: Map<Query, List<String>>, private val labelOf: 
                     }
                     continue
                 }
+                if (GlobalByState.containsMatchIn(line)) continue
                 inGlobal = false
             }
             val capacity = Capacity.find(line)
@@ -289,16 +301,20 @@ class Parser(private val output: Map<Query, List<String>>, private val labelOf: 
                 current = if (uid < 0) null else usage.getOrPut(uid) { AppUsage(uid, report.statsOf(uid)) }
                 val app = current ?: continue
                 app.totalMah = header.groupValues[2].toDouble()
-                for (m in StateTotal.findAll(header.groupValues[3])) {
+                // 安卓 13 到 15 初版把各部件接在同一行，写成“ ( cpu=… ) ”，后来才换行写。
+                val (states, components) = header.groupValues[3].let { it.substringBefore(" ( ") to it.substringAfter(" ( ", "") }
+                for (m in StateTotal.findAll(states)) {
                     app.stateMah[m.groupValues[1]] = m.groupValues[2].toDouble()
                     if (m.groupValues[3].isNotEmpty()) app.stateMs[m.groupValues[1]] = parseDuration(m.groupValues[3])
                 }
+                addComponents(app, components)
                 raw.appendLine(line.trim())
                 continue
             }
             val app = current ?: continue
             val text = line.trim().ifEmpty { continue }
             raw.appendLine(text)
+            if ("on battery, screen" in text) system.hasScreenSplit = true
             if (text.startsWith("(on battery, screen off")) {
                 ComponentTotal.findAll(text).forEach {
                     val value = it.groupValues[2].toDouble()
@@ -318,13 +334,7 @@ class Parser(private val output: Map<Query, List<String>>, private val labelOf: 
                     app.stateComponents[m.groupValues[2]]?.take(m.groupValues[1], value)
                 }
             } else if (!text.startsWith("(")) {
-                for (m in ComponentTotal.findAll(text)) {
-                    app.components.add(m.groupValues[1], m.groupValues[2].toDouble())
-                    HardwareNames[m.groupValues[1]]?.let { hardwareMs[it] = parseDuration(m.groupValues[3]) }
-                }
-                ComponentByState.findAll(text).forEach {
-                    app.stateComponents.getOrPut(it.groupValues[2]) { linkedMapOf() }.add(it.groupValues[1], it.groupValues[3].toDouble())
-                }
+                addComponents(app, text)
             }
         }
         close()
@@ -342,6 +352,7 @@ class Parser(private val output: Map<Query, List<String>>, private val labelOf: 
         val all = shares.values.sumOf { it.total }
         val scale = ((report.drainMah - system.components.values.sum()) / all).coerceAtMost(1.0)
         if (shares.isEmpty() || scale <= 0) return
+        val timed = usage.values.any { it.stateMs.isNotEmpty() }
         for ((uid, share) in shares) {
             val app = usage.getOrPut(uid) { AppUsage(uid, report.statsOf(uid)) }
             val total = share.total * scale
@@ -351,7 +362,8 @@ class Parser(private val output: Map<Query, List<String>>, private val labelOf: 
             app.raw = (app.raw + "\n应用估算 cpu=${mah(total)}（其中熄屏 ${mah(app.screenOffCpuMah)}）").trim()
             app.screenOffMah += app.screenOffCpuMah
             // 没有前后台之分。熄屏时一定不在前台；亮屏时的，只有从没到过前台的应用才能肯定是后台，其余的留在不分前后台里。
-            val background = if ((app.stateMs["fg"] ?: 0) > 0) app.screenOffCpuMah else total
+            // 旧系统不给前台时长，都当作到过前台。
+            val background = if (!timed || (app.stateMs["fg"] ?: 0) > 0) app.screenOffCpuMah else total
             app.screenOnCpuMah = total - background
             if (background <= 0) continue
             app.stateMah.add("bg", background)

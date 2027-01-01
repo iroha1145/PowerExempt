@@ -136,6 +136,7 @@ fun main(args: Array<String>) {
             chargeAndReboot()
             drainWhileCharging()
             usedWhileCharging()
+            olderUsage()
             runningProcesses()
             clonedApps()
             estimatedCpu()
@@ -642,6 +643,34 @@ private fun drainWhileCharging() {
     check("充电中：已用按实测放电算", measured > 290 && report.drainMah == measured && report.warnings.none { "不可信" in it }, "${report.drainMah} $measured ${report.warnings}")
     check("充电中：未分项按同一个总数算", report.system.unallocated == measured - 290, "${report.system.unallocated}")
     check("时间太短不算平均", averageMa(57.0, 54_000) == NONE && averageMa(100.0, 3_600_000) == mah(100.0), averageMa(57.0, 54_000))
+}
+
+/** 安卓 13 到 15 初版：各部件接在应用那一行后面，没有时长和熄屏的明细，全机的还夹着各进程状态的。 */
+private fun olderUsage() {
+    fun parse(usage: String) = Parser(mapOf(Query.Packages to listOf("package:com.a uid:10007", "package:com.b uid:10008"), Query.Usage to usage.lines())) { it }.parse()
+    val old = parse(
+        """Unknown option: --usage
+  Estimated power use (mAh):
+    Capacity: 5000, Computed drain: 120, actual drain: 100-150
+    Global
+      screen: 50.0 apps: 50.0 duration: 1h 0m 0s 0ms
+      cpu: 40.0 [measured energy] apps: 38.0
+      cpu(fg): 20.0 apps: 20.0
+      wifi: 6.00 apps: 6.00
+    UID u0a7: 70.0 fg: 20.0 bg: 8.00 cached: 2.00 ( screen=40.0 cpu=26.0 (12m3s400ms) cpu:fg=18.0 cpu:bg=6.00 cpu:cached=2.00 audio=4.00 (20m0s0ms) audio:fg=2.00 audio:bg=2.00 ) ${""}
+    UID u0a8: 12.0 ( cpu=12.0 ) ${""}
+""",
+    )
+    val (a, b) = listOf(10007, 10008).map { uid -> old.apps.single { it.uid == uid } }
+    check(
+        "旧系统：同一行里的部件和前后台都读得到",
+        a.totalMah == 70.0 && a.stateMah == mapOf("fg" to 20.0, "bg" to 8.0, "cached" to 2.0) && a.stateMs.isEmpty() &&
+            a.components == mapOf("screen" to 40.0, "cpu" to 26.0, "audio" to 4.0) && a.stateComponents.getValue("bg") == mapOf("cpu" to 6.0, "audio" to 2.0) &&
+            a.stats.hardware.any { it.name == "播放声音" && it.timeMs == 20 * 60_000L } && b.components == mapOf("cpu" to 12.0),
+        "${a.stateMah} ${a.stateMs} ${a.components} ${a.stateComponents} ${a.stats.hardware.map { it.timeMs }}",
+    )
+    check("旧系统：全机的部件不缺也不重复", old.system.components == mapOf("screen" to 50.0, "cpu" to 40.0, "wifi" to 6.0) && old.capacityMah == 5000.0, "${old.system.components}")
+    check("旧系统：不分熄屏就不当成零", !old.system.hasScreenSplit && Parser(Sample.output()) { it }.parse().system.hasScreenSplit)
 }
 
 /** 系统的总数含插电时用掉的，要按明细扣掉；播放时长新版系统只写在这里。 */

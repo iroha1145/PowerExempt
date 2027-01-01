@@ -76,7 +76,7 @@ fun AppsPage(report: Report, source: Source, ui: UiState, selected: String?) {
             HGap(8.dp)
             FilterButton(ui)
         },
-        overlay = { backdrop, listState, padding -> SortBar(ui, backdrop, listState, padding) },
+        overlay = { backdrop, listState, padding -> SortBar(report, ui, backdrop, listState, padding) },
     ) {
         item(SORT_KEY) { Box(Modifier.fillMaxWidth().height(SortBarHeight + 14.dp)) }
         if (apps.isEmpty()) item("empty") { Empty() }
@@ -86,7 +86,7 @@ fun AppsPage(report: Report, source: Source, ui: UiState, selected: String?) {
 
 /** 排序条平时跟着列表走，到顶后停在标题栏下面并换成玻璃。它必须画在被采样的列表外面。 */
 @Composable
-private fun SortBar(ui: UiState, backdrop: LayerBackdrop, listState: LazyListState, padding: PaddingValues) = BoxWithConstraints {
+private fun SortBar(report: Report, ui: UiState, backdrop: LayerBackdrop, listState: LazyListState, padding: PaddingValues) = BoxWithConstraints {
     val density = LocalDensity.current
     val side = maxOf(PagePadding, (maxWidth - MaxContentWidth) / 2)
     val top by rememberUpdatedState(with(density) { (padding.calculateTopPadding() + 6.dp).toPx() })
@@ -100,8 +100,9 @@ private fun SortBar(ui: UiState, backdrop: LayerBackdrop, listState: LazyListSta
     val glass by animateFloatAsState(if (pinned) 1f else 0f)
     // 停住时多让出一点，不然顶边会被标题栏的渐隐带盖住。
     val gap = with(density) { 6.dp.toPx() }
+    val sorts = Sort.entries.filter { it != Sort.ScreenOff || report.system.hasScreenSplit }
     GlassSegmentedTabRow(
-        tabs = Sort.entries.map { it.tab }, selectedIndex = ui.sort.ordinal, onSelect = { ui.sort = Sort.entries[it] }, backdrop = backdrop,
+        tabs = sorts.map { it.tab }, selectedIndex = sorts.indexOf(ui.sort).coerceAtLeast(0), onSelect = { ui.sort = sorts[it] }, backdrop = backdrop,
         modifier = Modifier.offset { IntOffset(0, (y + gap * glass).roundToInt()) }.fillMaxWidth().padding(horizontal = side).lifted(Level.Card, CircleShape, rim = 1f - glass),
         surfaceAlpha = glass, height = SortBarHeight,
     )

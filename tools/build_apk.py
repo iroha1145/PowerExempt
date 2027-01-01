@@ -14,7 +14,7 @@ import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-VERSION_NAME, VERSION_CODE = "2.4.1", 22
+VERSION_NAME, VERSION_CODE = "2.4.2", 23
 MIN_SDK, TARGET_SDK = 33, 36
 
 ROOT = Path(__file__).resolve().parent.parent

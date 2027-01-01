@@ -43,6 +43,10 @@ export PHONE FAKE_LOG="$W/$OUT/commands.log" PATH="$(cygpath -u "$PWD")/$OUT/bin
 export TEST_JAVA="$JDK/java" TEST_JAR="$W/$OUT/shrunk.jar" TEST_SDK="$W/.deps/tools/android-classes.jar"
 : > "$FAKE_LOG"
 cd "$OUT/bin"
+# 不认 --usage 的系统要自动改从完整输出里取，拿到的得和认的系统一样。
+usage=$(cat "$W/$OUT/fixtures/usage-command.txt")
+[[ $(OLD_SYSTEM=1 sh -c "$usage") == "Unknown option: --usage"$'\n'"$(cat "$PHONE/输出/Usage.txt")" ]] || { echo '系统不认 --usage 时没有换到完整输出。' >&2; exit 1; }
+echo "系统不认 --usage 时会换到完整输出"
 # 后台服务也要能按类名启动。它看到安装包没了就会退出，用这个办法收掉它。
 code=$(mktemp); mkfifo said
 CLASSPATH=$(cygpath -w "$code") ./app_process /system/bin --nice-name=x local.powerexempt.app.Resident > said 2>/dev/null &

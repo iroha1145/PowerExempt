@@ -107,6 +107,9 @@ class SystemStats {
     var cpuEstimated = false
     /** 系统没有给出估算的主要部件，耗电都落在 [unallocated] 里。有的手机连 CPU 都不给。 */
     val missingComponents get() = if (components.isEmpty() || unallocated < 0.5) emptyList() else listOf("cpu", "mobile_radio", "wifi").filter { it !in components }
+
+    /** 各应用的耗电分不分亮屏和熄屏。安卓 15 初版及更早的系统不分，这时 [AppUsage.screenOffMah] 没有意义。 */
+    var hasScreenSplit = false
     val wakeReasons = mutableListOf<Wake>()
     val kernelWakelocks = mutableListOf<Wake>()
 

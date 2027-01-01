@@ -24,6 +24,7 @@ object Fixtures {
         val commands = Query.entries.map { it.command.substringBefore(" |").removePrefixTimeout() }
         check(commands.size == 28 && commands.distinct().size == 26) { "查询集有变化，请核对压缩测试的调用次数" }
         out.resolve("expected-commands.txt").writeText(commands.joinToString("\n", postfix = "\n"))
+        out.resolve("usage-command.txt").writeText(Query.Usage.command)
         if (args[1] == "replay") return
 
         val sample = Sample.output()

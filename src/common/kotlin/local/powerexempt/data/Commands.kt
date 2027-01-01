@@ -9,7 +9,12 @@ enum class Query(val command: String, val onDemand: Boolean = false) {
     AllPackages("pm list packages -U -u"),
     ThirdParty("pm list packages -3"),
     Buckets("am get-standby-bucket"),
-    Usage("dumpsys -t 30 batterystats --usage"),
+
+    /** 有的系统不认 --usage（安卓 13 初版就没有），开头不对时改从完整输出里取同一段。原话留在第一行，两边都没有时能看到系统说了什么。 */
+    Usage(
+        "dumpsys -t 30 batterystats --usage | { IFS= read -r first; echo \"\$first\"; case \"\$first\" in *'Estimated power use'*) cat;; " +
+            "*) dumpsys -t 30 batterystats --charged | sed -n '/Estimated power use/,/^ *\$/p';; esac; }",
+    ),
     Checkin("dumpsys -t 30 batterystats -c | grep -E '^9,[0-9]+,l,(bt|pr|wua|blem|kwl|wr|dc|m|nt|awl|wl|jb|sr|wfl|cam|aud|vid|fla|gn|sgt|wsgt|br|gcf|ctf),'"),
     PowerProfile("dumpsys -t 30 batterystats --power-profile | grep -E 'cpu[.]core_(speeds|power)[.]'"),
     Reset("dumpsys -t 30 batterystats --history | grep -A1 'RESET:TIME' | tail -1"),
