@@ -18,13 +18,13 @@ data class Battery(
             else -> ""
         }
 
-    /** 系统认为电池不正常时才有。 */
+    /** 系统认为电池不正常时才有。画在一行的小标签里，英文要短，不然小屏大字时关键的那个词会被裁掉。 */
     val trouble: String?
         get() = when (health) {
-            "overheat" -> tr("系统提示电池过热", "System reports the battery is overheating")
-            "cold" -> tr("系统提示电池过冷", "System reports the battery is too cold")
-            "over-voltage" -> tr("系统提示电压过高", "System reports over-voltage")
-            "dead", "failure" -> tr("系统提示电池故障", "System reports a battery fault")
+            "overheat" -> tr("系统提示电池过热", "Battery overheating")
+            "cold" -> tr("系统提示电池过冷", "Battery too cold")
+            "over-voltage" -> tr("系统提示电压过高", "Battery over-voltage")
+            "dead", "failure" -> tr("系统提示电池故障", "Battery fault")
             else -> null
         }
 }
