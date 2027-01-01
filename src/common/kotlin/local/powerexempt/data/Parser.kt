@@ -43,8 +43,8 @@ private val SceneFreeze = Regex("""^(LM|IM \w+) FZ \[\d+\] uid = \[([\d ]*)\]"""
 private val SceneThaw = Regex("""^(LM|IM)( \w+)? THAW uid = \[([\d ]*)\]""")
 private val Died = Regex("""^Died uid = (\d+)""")
 private val Number = Regex("""\d+""")
-// 优先级偏移不足 10 时，加号和数字之间有空格。
-private val LruLine = Regex("""#\s*\d+:\s+\S+\s+(?:\+\s*\d+\s+)?(\S+)\s+\S+\s+(\d+):([^/\s]+)/(\S+)""")
+// 优先级偏移不足 10 时，加号和数字之间有空格。加号前面，小米留着空格（cch  + 5），原生安卓的 cch 和 vis 紧挨着（cch+ 5）。
+private val LruLine = Regex("""#\s*\d+:\s+\S+?(?:\s*\+\s*\d+)?\s+(\S+)\s+\S+\s+(\d+):([^/\s]+)/(\S+)""")
 private val ServiceLine = Regex("""\* ServiceRecord\{\w+ u(\d+) ([^/\s]+)/(\S+?)(?: c:(\S+))?\}""")
 private val ServiceProcess = Regex("""^    app=ProcessRecord\{\w+ \d+:[^/\s]+/(\S+)\}""")
 private val ServiceForeground = Regex("""isForeground=true.*?types=0x([0-9a-fA-F]+)""")
@@ -464,8 +464,8 @@ class Parser(private val output: Map<Query, List<String>>, private val labelOf: 
                     scanResults = f[9].toInt()
                 }
             }
-        } catch (_: NumberFormatException) {
-            // 各版本的字段数不完全一致，单行读不出来就跳过。
+        } catch (_: IllegalArgumentException) {
+            // 各版本的字段数不完全一致，单行读不出来就跳过。数字读不出来、名称那一段短得取不出来，都算在这一类里。
         } catch (_: IndexOutOfBoundsException) {
         }
     }
