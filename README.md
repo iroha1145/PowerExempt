@@ -2,9 +2,9 @@
 
 看清安卓手机的电耗在哪里：哪个应用在后台耗电、谁在熄屏时叫醒手机、哪些应用不受系统省电机制约束。界面按小米 HyperOS 4 的风格设计，直板机和折叠屏都能用。
 
-当前版本 2.4.3，支持 Android 13 及以上的 ARM64 手机。界面有中文和英文，跟着系统语言走：系统语言是中文就显示中文，其他语言都显示英文。
+当前版本 2.5.0，支持 Android 13 及以上的 ARM64 手机。界面有中文和英文，跟着系统语言走：系统语言是中文就显示中文，其他语言都显示英文。系统设置里有“应用语言”的话，也可以单独给它选。
 
-> **English:** Battery Lens (耗电透视) shows where your Android phone's battery goes: which apps drain it in the background, what wakes the phone while the screen is off, and which apps are exempt from the system's power-saving rules. The app is available in Chinese and English and follows your system language. It needs Android 13 or later on an ARM64 phone. The rest of this README is in Chinese.
+> **English:** Battery Lens (耗电透视) shows where your Android phone's battery goes: which apps drain it in the background, what wakes the phone while the screen is off, and which apps are exempt from the system's power-saving rules. The app is available in Chinese and English and follows your system language (or the language you pick for it under App languages in Settings). It needs Android 13 or later on an ARM64 phone. The rest of this README is in Chinese.
 
 | 概览 | 应用 | 时间线 | 系统 |
 | --- | --- | --- | --- |

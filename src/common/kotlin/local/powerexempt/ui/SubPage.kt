@@ -42,7 +42,6 @@ import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
-import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
@@ -116,7 +115,7 @@ fun SubPage(
                 if (tabs.isNotEmpty()) {
                     // 和下面的卡片一样宽，宽屏上也一起居中。
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                        GlassSegmentedTabRow(
+                        TabStrip(
                             tabs, tab, onTab, backdrop,
                             Modifier.widthIn(max = MaxContentWidth + PagePadding * 2).fillMaxWidth().padding(start = PagePadding, end = PagePadding, top = 4.dp, bottom = 8.dp),
                         )

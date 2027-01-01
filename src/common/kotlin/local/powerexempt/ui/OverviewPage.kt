@@ -145,7 +145,7 @@ private fun Hero(report: Report, source: Source, ui: UiState, plot: Dp, oneLine:
         HeroHeader(report, source.readAt)
         if (oneLine) {
             Text(
-                conclusion(report, tr("，", ", ")), Modifier.padding(top = 12.dp), style = tabularStyle(),
+                conclusion(report, tr("，", ". ")), Modifier.padding(top = 12.dp), style = tabularStyle(),
                 color = SceneInk.main, fontSize = 15.sp, lineHeight = 22.sp,
                 fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
@@ -224,14 +224,14 @@ private fun HeroPercent(report: Report) = Column(verticalArrangement = Arrangeme
 }
 
 @Composable
-fun SceneNote(text: String, modifier: Modifier = Modifier, tabular: Boolean = false) = Text(
+fun SceneNote(text: String, modifier: Modifier = Modifier, tabular: Boolean = false, align: TextAlign? = null) = Text(
     text, modifier, style = if (tabular) tabularStyle() else MiuixTheme.textStyles.main,
-    color = SceneInk.soft, fontSize = 13.sp, lineHeight = 18.sp,
+    color = SceneInk.soft, fontSize = 13.sp, lineHeight = 18.sp, textAlign = align,
 )
 
 private fun conclusionLines(report: Report): List<String> {
     if (report.backgroundMah <= 0) return listOf(tr("暂无后台耗电记录", "No background drain recorded yet"))
-    val first = tr("后台耗电 ${mah(report.backgroundMah)} mAh，占已用 ${percent(report.backgroundMah, report.drainMah)}", "Background drain: ${mah(report.backgroundMah)} mAh, ${percent(report.backgroundMah, report.drainMah)} of battery used")
+    val first = tr("后台耗电 ${mah(report.backgroundMah)} mAh，占已用 ${percent(report.backgroundMah, report.drainMah)}", "Background drain: ${mah(report.backgroundMah)} mAh, ${percent(report.backgroundMah, report.drainMah)} of total")
     val top = report.apps.filter { it.uid >= FIRST_APP_UID && it.backgroundMah > 0 }.sortedByDescending { it.backgroundMah }.take(2)
     return if (top.isEmpty()) listOf(first) else listOf(first, spaced(tr("应用里${top.joinToString("、") { it.label }}最多", "${plural(top.size, "Top app")}: ${top.joinToString(", ") { it.label }}")))
 }
@@ -423,7 +423,7 @@ private fun Unavailable(source: Source, ui: UiState) {
             SceneButton(spaced(tr("改用${way.label}", if (way == Way.Wireless) "Use wireless" else "Use ${way.label}")), Modifier.weight(1f)) { source.use(way) }
         }
     }
-    SceneNote(tr("只执行固定的只读命令，选了 root 才会请求", "Only fixed, read-only commands are run. Root is requested only if you choose it"), Modifier.padding(top = 12.dp))
+    SceneNote(tr("只执行固定的只读命令，选了 root 才会请求", "Only fixed, read-only commands are run. Root is requested only if you choose it"), Modifier.padding(top = 12.dp), align = TextAlign.Center)
 }
 
 @Composable

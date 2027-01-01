@@ -14,7 +14,7 @@ import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-VERSION_NAME, VERSION_CODE = "2.4.3", 24
+VERSION_NAME, VERSION_CODE = "2.5.0", 25
 MIN_SDK, TARGET_SDK = 33, 36
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -108,7 +108,7 @@ def link_resources(libraries):
         list(pool.map(lambda job: run(aapt2, "compile", "--dir", job[0], "-o", job[1]), zip([*folders, "src/android/res"], compiled)))
     packages = sorted({lib.package for lib in libraries if lib.package})
     overlays = [part for zip_ in compiled[1:] for part in ("-R", zip_)]
-    run(aapt2, "link", "-I", framework.relative_to(ROOT), "--manifest", "src/android/AndroidManifest.xml", "--auto-add-overlay", "-c", "zh-rCN,en",
+    run(aapt2, "link", "-I", framework.relative_to(ROOT), "--manifest", "src/android/AndroidManifest.xml", "--auto-add-overlay", "-c", "zh-rCN,b+zh+Hant,en",
         "--min-sdk-version", MIN_SDK, "--target-sdk-version", TARGET_SDK, "--version-code", VERSION_CODE, "--version-name", VERSION_NAME,
         "--compile-sdk-version-code", 37, "--compile-sdk-version-name", 17, "--proguard", build / "aapt.pro",
         "--java", build / "gen", "--extra-packages", ":".join(packages), "-o", build / "resources.apk", compiled[0], *overlays)

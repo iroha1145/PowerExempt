@@ -5,7 +5,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -45,6 +48,7 @@ import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.platform.LocalDensity
 import local.powerexempt.data.Lang
 import local.powerexempt.data.Report
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -250,14 +254,23 @@ private fun SideRail(ui: UiState, backdrop: LayerBackdrop, onSelect: (Tab) -> Un
                 // 这时文字一律用白，主题色在上面看不清。
                 val colors = LocalAppColors.current
                 val ink = if (selected && !onScene) colors.foreground else MiuixTheme.colorScheme.onSurface
-                Column(
-                    Modifier.fillMaxWidth().height(58.dp).clip(RoundedCornerShape(RailBarWidth / 2 - RailBarPadding))
-                        .background(if (!selected) Color.Transparent else if (onScene) GlassNavigationBarDefaults.indicatorColor() else colors.selected)
-                        .selectable(selected, role = Role.Tab) { onSelect(tab) },
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+                val press = remember { MutableInteractionSource() }
+                Box(
+                    Modifier.fillMaxWidth().height(58.dp).selectable(selected, press, indication = null, role = Role.Tab) { onSelect(tab) },
+                    contentAlignment = Alignment.Center,
                 ) {
-                    SymbolIcon(TabIcons[tab.ordinal], null, size = 24.dp, tint = ink)
-                    Text(tab.label, color = ink, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                    // 底色单独裁圆角。连文字一起裁的话，英文的“Overview”比弯角那里宽，头尾会缺一块。
+                    Box(
+                        Modifier.matchParentSize().clip(RoundedCornerShape(RailBarWidth / 2 - RailBarPadding))
+                            .background(if (!selected) Color.Transparent else if (onScene) GlassNavigationBarDefaults.indicatorColor() else colors.selected)
+                            .indication(press, LocalIndication.current),
+                    )
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        SymbolIcon(TabIcons[tab.ordinal], null, size = 24.dp, tint = ink)
+                        // 英文词长，不跟系统字号放大，不然这一栏装不下。
+                        val size = if (Lang.english) with(LocalDensity.current) { 10.5.dp.toSp() } else 11.sp
+                        Text(tab.label, color = ink, fontSize = size, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
+                    }
                 }
             }
         }

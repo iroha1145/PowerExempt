@@ -171,10 +171,13 @@ class KeyStore(context: Context) {
     fun save(identity: Identity) = file.write(identity.encoded)
 }
 
+/** “已配对的设备”里显示的名字。系统按空白切开，只显示第一截，所以英文名不能带空格，写成 Battery Lens 会只剩 Battery。 */
+val PAIR_NAME get() = tr("耗电透视", "BatteryLens")
+
 /** 和系统的配对弹窗配对。失败时抛出 [IOException]，码不对是其中的 WrongCode。 */
 fun pairWith(port: Int, code: String, identity: Identity) {
     val socket = dial(port) ?: throw IOException("配对弹窗已经关了")
-    socket.use { pair(it, code, identity, tr("耗电透视", "Battery Lens")) { tls -> SSLSockets.exportKeyingMaterial(tls, EXPORT_LABEL, null, EXPORT_SIZE)!! } }
+    socket.use { pair(it, code, identity, PAIR_NAME) { tls -> SSLSockets.exportKeyingMaterial(tls, EXPORT_LABEL, null, EXPORT_SIZE)!! } }
 }
 
 /**

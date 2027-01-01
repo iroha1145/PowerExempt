@@ -941,6 +941,79 @@ class AppTest {
         assertNotNull("底下的时间线不能变空，不然滚到哪了就丢了", session.timeline)
     }
 
+    /** 离开时换了系统语言：刚读过也要重读，标签和原因是读的时候按语言定下的。 */
+    @Test
+    fun rereadsWhenLanguageChanged() = FakeResident().use { service ->
+        Lang.pinned = null
+        open("zh-rCN-$OUTER")
+        waitFor("第一次读完") { session.report != null && session.busy == null }
+        assertTrue(shows("已用电量"))
+        val before = activity
+        // 换语言没有声明由自己处理，系统会重建界面；只换文字不重建的话，没重画的地方会留着旧的。
+        fold("en-rUS-$OUTER")
+        assertTrue("换语言会重建界面", before !== activity)
+        controller.visible() // 模拟环境重建后不会自己把窗口挂上
+        waitFor("按英文重读") { service.reads == 2 && session.busy == null }
+        settle()
+        assertTrue("换成英文界面", shows("Battery used") && shows("Overview"))
+        assertFalse("不留中文", shows("已用电量") || shows("概览"))
+    }
+
+    /** 英文比中文长：页签、侧栏都要显示完整，页签还得点得动。 */
+    @Test
+    fun englishTabsAreComplete() {
+        Lang.pinned = true
+        open("w360dp-h800dp-port-notnight-mdpi")
+        feed()
+        fun pick(text: String) {
+            val root = activity.window.decorView.composeRoot()!!
+            val tab = root.semanticsOwner.getAllSemanticsNodes(mergingEnabled = true).single {
+                it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == text } == true && it.config.getOrNull(SemanticsProperties.Role) == androidx.compose.ui.semantics.Role.Tab
+            }
+            assertTrue(tab.config[SemanticsActions.OnClick].action!!())
+            settle()
+        }
+        pick("Apps")
+        assertEquals(Tab.Apps, session.ui.tab)
+        for (text in listOf("Total", "Screen off", "Wakeups", "Background")) {
+            completeText(text)
+            pick(text)
+            completeText(text)
+        }
+        assertEquals(local.powerexempt.ui.Sort.Background, session.ui.sort)
+        shot("英文-360dp应用")
+        session.ui.open(Page.Help)
+        settle()
+        for (text in listOf("Power saving", "About the data", "Settings")) completeText(text)
+        pick("Settings")
+        assertEquals(2, session.ui.helpTab)
+        shot("英文-360dp设置")
+        session.ui.back()
+        fold(INNER)
+        for (text in listOf("Overview", "Timeline", "System")) completeText(text, margin = 9)
+        // 左栏窄，四个页签也要全放得下。放不下时会横滑，最右边的字就贴到胶囊边上（胶囊从 88 到 393 dp）。
+        val gaps = (completeText("Total").left - 88f) to (392.9f - completeText("Wakeups").right)
+        assertTrue("排序条左右两边的空隙应该差不多 $gaps", gaps.second >= 6 && abs(gaps.first - gaps.second) < 5)
+        shot("英文-内屏")
+    }
+
+    /** 桌面上的名字：界面是中文的系统，繁体也算，名字都用中文，其余用英文。 */
+    @Test
+    fun namesFollowSystemLanguage() {
+        val app = RuntimeEnvironment.getApplication()
+        for ((language, name) in listOf("en-rUS" to "Battery Lens", "ja-rJP" to "Battery Lens", "zh-rCN" to "耗电透视", "zh-rTW" to "耗电透视", "zh-rHK" to "耗电透视", "b+zh+Hant+HK" to "耗电透视")) {
+            RuntimeEnvironment.setQualifiers(language)
+            assertEquals(language, name, app.getString(app.applicationInfo.labelRes))
+            Lang.pinned = null
+            assertEquals("$language 的界面语言", name == "Battery Lens", Lang.english)
+        }
+        // 系统按空白切开配对名，只显示第一截。
+        for (english in listOf(true, false)) {
+            Lang.pinned = english
+            assertFalse(PAIR_NAME.any { it.isWhitespace() || it == '\u00A0' })
+        }
+    }
+
     /** 后台读到了更新的，还没换上就回到前台，又没刷新成：要用后台那一份，并写明没刷新成。 */
     @Test
     fun backgroundDataIsNotLostWhenRefreshFails() {

@@ -49,7 +49,6 @@ import local.powerexempt.data.uidText
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
-import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Filter
 import top.yukonga.miuix.kmp.icon.symbol.Search
@@ -103,8 +102,8 @@ private fun SortBar(report: Report, ui: UiState, backdrop: LayerBackdrop, listSt
     // 停住时多让出一点，不然顶边会被标题栏的渐隐带盖住。
     val gap = with(density) { 6.dp.toPx() }
     val sorts = Sort.entries.filter { it != Sort.ScreenOff || report.system.hasScreenSplit }
-    GlassSegmentedTabRow(
-        tabs = sorts.map { it.tab }, selectedIndex = sorts.indexOf(ui.sort).coerceAtLeast(0), onSelect = { ui.sort = sorts[it] }, backdrop = backdrop,
+    TabStrip(
+        tabs = sorts.map { it.tab }, selected = sorts.indexOf(ui.sort).coerceAtLeast(0), onSelect = { ui.sort = sorts[it] }, backdrop = backdrop,
         modifier = Modifier.offset { IntOffset(0, (y + gap * glass).roundToInt()) }.fillMaxWidth().padding(horizontal = side).lifted(Level.Card, CircleShape, rim = 1f - glass),
         surfaceAlpha = glass, height = SortBarHeight,
     )
