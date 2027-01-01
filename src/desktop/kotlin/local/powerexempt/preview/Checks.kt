@@ -149,6 +149,11 @@ fun main(args: Array<String>) {
             sampleAgrees(report, history)
             rootOnlyOnTap()
         }
+        // 组名传进来变了样（系统编码不是 UTF-8 时会这样）就什么都没跑，不能算通过。
+        else -> {
+            println("没有这一组检查：${args.single()}")
+            exitProcess(2)
+        }
     }
     println(if (failures == 0) "全部通过" else "$failures 项失败")
     exitProcess(if (failures == 0) 0 else 1)
@@ -337,6 +342,22 @@ private fun alarms() {
     )
     fun counts(user: Int) = oppo[Installed(user, "com.a")]?.map { it.pending to it.served }
     check("闹钟：OPPO 的写法也认得，双开的分开算", oppo.size == 2 && counts(0) == listOf(1 to 10, 1 to 0) && counts(999) == listOf(1 to 5), "${oppo.mapValues { it.value.map { alarm -> alarm.name } }}")
+    // 原生安卓在闹钟正派发时加“*ACTIVE* ”，累计时长是零时只写 0。认不出这一行的话，它后面所有应用的次数都会丢。
+    val busy = parseAlarms(
+        """
+  Alarm Stats:
+  *ACTIVE* 1000:android +1s running, 5 wakeups:
+    *ACTIVE* +1s 5 wakes 5 alarms, last -8s:
+      *walarm*:TIME_TICK
+  u0a1:com.a 0 running, 2 wakeups:
+    0 2 wakes 2 alarms, last -3m48s:
+      *walarm*:com.a/.Beat
+  u0a2:com.b +6m23s41ms running, 12 wakeups:
+    +4m2s10ms 9 wakes 10 alarms, last -1s:
+      *walarm*:com.b/.Beat
+""".lines(),
+    ).map { (owner, alarms) -> owner.pkg to alarms.single().served }
+    check("闹钟：正在派发和时长为零的行也认得，后面的应用不受连累", busy == listOf("android" to 5, "com.a" to 2, "com.b" to 10), "$busy")
 }
 
 private fun clonedApps() {
@@ -787,6 +808,15 @@ private fun runningProcesses() {
     val apps = Parser(mapOf(Query.Packages to packages, Query.Usage to usage, Query.Lru to lru)) { it }.parse().apps.associateBy { it.uid }
     check("进程：偏移带不带空格都认得", apps.getValue(10007).processes.any { it.pid == 2451 && it.state == "CAC" } && apps.getValue(10008).processes.any { it.pid == 29488 && it.state == "CEM" } && apps.getValue(1000).processes.single().state == "BFGS")
     check("进程：隔离进程算到所属应用", apps.getValue(10007).processes.map { it.pid } == listOf(32204, 2451) && apps.getValue(10008).processes.map { it.pid } == listOf(29488, 26003), "${apps.mapValues { app -> app.value.processes.map { it.pid } }}")
+    // 原生安卓的 cch 和 vis 后面不留空格，偏移不足 10 时写成“cch+ 5”“vis+ 1”。
+    val stock = """
+  #62: cch+ 5 CEM  --------- 2451:com.a/u0a7
+  #61: cch+15 CEM  --------- 2452:com.a:x/u0a7
+  #60: cch    CEM  --------- 2453:com.a:y/u0a7
+  #59: vis+ 1 BFGS -CN------ 2454:com.a:z/u0a7
+  #58: fg + 5 TOP  LCMN----- 2455:com.a:w/u0a7""".lines()
+    val found = Parser(mapOf(Query.Packages to packages, Query.Usage to usage, Query.Lru to stock)) { it }.parse().apps.single { it.uid == 10007 }.processes.map { it.pid to it.state }
+    check("进程：原生安卓的偏移写法也认得", found == listOf(2451 to "CEM", 2452 to "CEM", 2453 to "CEM", 2454 to "BFGS", 2455 to "TOP"), "$found")
 }
 
 private fun severalUsers() {
@@ -833,6 +863,10 @@ private fun checkin() {
     check("统计：只认得出 GPS，用没有分摊过的时长", stats.hardware.single().run { name == "GPS" && timeMs == 60_000L && count == 2 })
     check("统计：分项比总量大时提醒", report.warnings.any { "不可信" in it }, "${report.warnings}")
     check("统计：没有重置记录就不写电量", report.startLevel == null)
+    val short = runCatching {
+        Parser(mapOf(Query.Packages to listOf("package:com.a uid:10007"), Query.Usage to listOf("    UID u0a7: 40 bg: 40"), Query.Checkin to listOf("9,0,l,wr,3", "9,0,l,kwl", "9,10007,l,wua", "9,10007,l,jb,1", "9,0,l,bt,0,3600000"))) { it }.parse()
+    }
+    check("统计：残缺的一行只跳过它自己，不连累整份报告", short.getOrNull()?.apps?.single()?.totalMah == 40.0, "${short.exceptionOrNull()}")
 }
 
 /** 示例里的过程和总量是分开编的，两边要对得上，截图才不会自相矛盾。 */

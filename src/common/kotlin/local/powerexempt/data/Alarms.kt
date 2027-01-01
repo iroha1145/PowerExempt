@@ -7,8 +7,9 @@ private val TagLine = Regex("""^\s+(?:tag=)?\*(w?)alarm\*:(.*)$""")
 private val Window = Regex("""window=([+-]?\w+)""")
 private val Repeat = Regex("""repeatInterval=(\d+)""")
 private val When = Regex("""^\s+whenElapsed=(\S+)""")
-private val StatsPackage = Regex("""^\s+(\S+?):(\S+) \+\S+ running, \d+ wakeups:""")
-private val StatsLine = Regex("""^\s+\+\S+ \d+ wakes (\d+) alarms, last (\S+):""")
+// 闹钟正在派发的那一瞬间，系统在行首加“*ACTIVE* ”；累计时长不足 1 毫秒时只写一个 0，前面没有加号。
+private val StatsPackage = Regex("""^\s+(?:\*ACTIVE\* )?(\S+?):(\S+) (?:\+\S+|0) running, \d+ wakeups:""")
+private val StatsLine = Regex("""^\s+(?:\*ACTIVE\* )?(?:\+\S+|0) \d+ wakes (\d+) alarms, last (\S+):""")
 
 private fun signed(text: String) = parseDuration(text).let { if (text.startsWith("-")) -it else it }
 
