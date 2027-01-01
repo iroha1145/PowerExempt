@@ -49,7 +49,9 @@ import local.powerexempt.data.count
 import local.powerexempt.data.duration
 import local.powerexempt.data.mah
 import local.powerexempt.data.percent
+import local.powerexempt.data.plural
 import local.powerexempt.data.spaced
+import local.powerexempt.data.tr
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
@@ -85,7 +87,7 @@ fun OverviewPage(report: Report, source: Source, ui: UiState, part: Part, column
     val findings = remember(report) { findings(report) }
     SubPage(
         ui, "overview-$part",
-        title = if (part.main) "耗电透视" else "",
+        title = if (part.main) tr("耗电透视", "Battery Lens") else "",
         bar = part.bar,
         scene = remember(accent, dark, ground) { homeScene(accent, dark, ground) },
         actions = { if (part.actions) TopActions(source, ui) },
@@ -106,12 +108,12 @@ fun OverviewPage(report: Report, source: Source, ui: UiState, part: Part, column
 @Composable
 fun RowScope.TopActions(source: Source, ui: UiState) {
     if (source.busy == null) {
-        BarButton(MiuixIcons.Symbol.Refresh, "刷新", onClick = source::refresh)
+        BarButton(MiuixIcons.Symbol.Refresh, tr("刷新", "Refresh"), onClick = source::refresh)
     } else {
         GlassIconButton(onClick = {}) { InfiniteProgressIndicator(size = 20.dp, color = MiuixTheme.colorScheme.onSurface) }
     }
     HGap(8.dp)
-    BarButton(MiuixIcons.Symbol.Help, "说明") { ui.open(Page.Help) }
+    BarButton(MiuixIcons.Symbol.Help, tr("说明", "Help")) { ui.open(Page.Help) }
 }
 
 /** 没刷新成，屏幕上还是旧数据：写明原因，点按钮接着处理。 */
@@ -123,7 +125,7 @@ private fun Stale(problem: Problem, source: Source, ui: UiState) = Row(
 ) {
     Column(Modifier.weight(1f)) {
         Text(problem.title, color = SceneInk.main, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium)
-        SceneNote("没能刷新，下面还是旧数据")
+        SceneNote(tr("没能刷新，下面还是旧数据", "Couldn't refresh. Showing older data"))
     }
     Text(
         problem.action, Modifier.clip(CircleShape).clickable(role = Role.Button) { problem.fix(source, ui) }.background(Color.White.copy(alpha = 0.16f)).padding(horizontal = 14.dp, vertical = 9.dp),
@@ -143,7 +145,7 @@ private fun Hero(report: Report, source: Source, ui: UiState, plot: Dp, oneLine:
         HeroHeader(report, source.readAt)
         if (oneLine) {
             Text(
-                conclusion(report, "，"), Modifier.padding(top = 12.dp), style = tabularStyle(),
+                conclusion(report, tr("，", ", ")), Modifier.padding(top = 12.dp), style = tabularStyle(),
                 color = SceneInk.main, fontSize = 15.sp, lineHeight = 22.sp,
                 fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
@@ -171,9 +173,9 @@ private fun HeroHeader(report: Report, readAt: Long?) = Layout(
         HeroPercent(report)
         SceneNote("${mah(report.drainMah)} / ${mah(report.capacityMah)} mAh", tabular = true)
         if (report.batteryMs > 0) {
-            SceneNote("${clock(report.startedAt)}${if (report.sinceUnplugged) " 拔电" else " 起"} · ${duration(report.batteryMs)}", tabular = true)
+            SceneNote(tr("${clock(report.startedAt)}${if (report.sinceUnplugged) " 拔电" else " 起"} · ${duration(report.batteryMs)}", "${if (report.sinceUnplugged) "Unplugged" else "Since"} ${clock(report.startedAt)} · ${duration(report.batteryMs)}"), tabular = true)
         }
-        if (readAt != null) SceneNote("${clockSince(readAt)} 更新", tabular = true)
+        if (readAt != null) SceneNote(tr("${clockSince(readAt)} 更新", "Updated ${clockSince(readAt)}"), tabular = true)
     },
 ) { children, constraints ->
     val loose = constraints.copy(minWidth = 0, minHeight = 0)
@@ -211,7 +213,7 @@ private const val HERO_SIZE = 64
 
 @Composable
 private fun HeroPercent(report: Report) = Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-    Text("已用电量", color = SceneInk.soft, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium)
+    Text(tr("已用电量", "Battery used"), color = SceneInk.soft, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium)
     Row(Modifier.trimTop(HERO_SIZE)) {
         Text(
             "${(report.share * 100).roundToInt()}", Modifier.alignByBaseline(), style = tabularStyle(),
@@ -228,10 +230,10 @@ fun SceneNote(text: String, modifier: Modifier = Modifier, tabular: Boolean = fa
 )
 
 private fun conclusionLines(report: Report): List<String> {
-    if (report.backgroundMah <= 0) return listOf("暂无后台耗电记录")
-    val first = "后台耗电 ${mah(report.backgroundMah)} mAh，占已用 ${percent(report.backgroundMah, report.drainMah)}"
+    if (report.backgroundMah <= 0) return listOf(tr("暂无后台耗电记录", "No background drain recorded yet"))
+    val first = tr("后台耗电 ${mah(report.backgroundMah)} mAh，占已用 ${percent(report.backgroundMah, report.drainMah)}", "Background drain: ${mah(report.backgroundMah)} mAh, ${percent(report.backgroundMah, report.drainMah)} of battery used")
     val top = report.apps.filter { it.uid >= FIRST_APP_UID && it.backgroundMah > 0 }.sortedByDescending { it.backgroundMah }.take(2)
-    return if (top.isEmpty()) listOf(first) else listOf(first, spaced("应用里${top.joinToString("、") { it.label }}最多"))
+    return if (top.isEmpty()) listOf(first) else listOf(first, spaced(tr("应用里${top.joinToString("、") { it.label }}最多", "${plural(top.size, "Top app")}: ${top.joinToString(", ") { it.label }}")))
 }
 
 /** 首页的一句话结论，只呈现统计事实。只比较应用，不含系统进程，所以要写明“应用里”。分两行排版，桌面姿态高度紧时并成一行。 */
@@ -254,21 +256,21 @@ private fun findings(report: Report): List<Finding> = buildList {
     val apps = report.apps.filter { !it.unattributed && it.uid >= FIRST_APP_UID }
     apps.filter { it.heavyInBackground(report) }.maxByOrNull { it.backgroundMah }?.let {
         used += it
-        add(Finding(it, "${it.label} · 主要耗在后台", "后台 ${mah(it.backgroundMah)} mAh · 占自身 ${percent(it.backgroundMah, it.totalMah)}"))
+        add(Finding(it, tr("${it.label} · 主要耗在后台", "${it.label} · mostly in the background"), tr("后台 ${mah(it.backgroundMah)} mAh · 占自身 ${percent(it.backgroundMah, it.totalMah)}", "Background ${mah(it.backgroundMah)} mAh · ${percent(it.backgroundMah, it.totalMah)} of its total")))
     }
     val hours = report.batteryMs / 3_600_000.0
     apps.filter { it !in used && hours > 0 && it.wakeups / hours >= MANY_WAKEUPS_PER_HOUR }.maxByOrNull { it.wakeups }?.let {
         used += it
-        add(Finding(it, "${it.label} · 唤醒频繁", "唤醒闹钟 ${count(it.wakeups)} 次 · 每小时 ${(it.wakeups / hours).roundToInt()} 次"))
+        add(Finding(it, tr("${it.label} · 唤醒频繁", "${it.label} · frequent wakeups"), tr("唤醒闹钟 ${count(it.wakeups)} 次 · 每小时 ${(it.wakeups / hours).roundToInt()} 次", "${count(it.wakeups)} wakeup alarms · ${(it.wakeups / hours).roundToInt()} per hour")))
     }
     apps.filter { it !in used && it.thirdParty && it.exempt && it.backgroundMah >= report.capacityMah * HEAVY_SHARE }.maxByOrNull { it.backgroundMah }?.let {
         val exemptTags = it.tags.filter { tag -> tag.level == TagLevel.Strong || tag.level == TagLevel.Partial }
-        val kinds = exemptTags.map { tag -> tag.mechanism }.distinct().take(3).joinToString("、")
-        add(Finding(it, "${it.label} · ${exemptTags.size} 项豁免", spaced("$kinds · 后台 ${mah(it.backgroundMah)} mAh"), detailTab = 2))
+        val kinds = exemptTags.map { tag -> tag.mechanism }.distinct().take(3).joinToString(tr("、", ", "))
+        add(Finding(it, tr("${it.label} · ${exemptTags.size} 项豁免", "${it.label} · ${exemptTags.size} ${plural(exemptTags.size, "exemption")}"), spaced(tr("$kinds · 后台 ${mah(it.backgroundMah)} mAh", "$kinds · background ${mah(it.backgroundMah)} mAh")), detailTab = 2))
     }
     val deep = report.system.deepIdleMs
     if (report.screenOffMs > 3_600_000 && deep < report.screenOffMs * SHALLOW_SLEEP) {
-        add(Finding(null, "深度休眠偏少", "共 ${duration(deep)} · 占熄屏 ${percent(deep.toDouble(), report.screenOffMs.toDouble())}"))
+        add(Finding(null, tr("深度休眠偏少", "Not much deep Doze"), tr("共 ${duration(deep)} · 占熄屏 ${percent(deep.toDouble(), report.screenOffMs.toDouble())}", "${duration(deep)} in total · ${percent(deep.toDouble(), report.screenOffMs.toDouble())} of screen-off time")))
     }
 }
 
@@ -295,7 +297,7 @@ private fun LazyListScope.cards(report: Report, icons: Map<String, ImageBitmap>,
 
 @Composable
 private fun Findings(findings: List<Finding>, icons: Map<String, ImageBitmap>, ui: UiState, modifier: Modifier) =
-    Section("重点关注", modifier, PaddingValues(top = CardPadding, bottom = 6.dp), floating = true) {
+    Section(tr("重点关注", "Worth a look"), modifier, PaddingValues(top = CardPadding, bottom = 6.dp), floating = true) {
         for (finding in findings) {
             LinkRow(
                 finding.title, finding.detail,
@@ -316,18 +318,18 @@ private fun Findings(findings: List<Finding>, icons: Map<String, ImageBitmap>, u
 /** 各分项归并成固定的六类：屏幕、CPU、移动网络、蓝牙、其他、未分项。 */
 private fun breakdown(report: Report): List<Pair<String, Double>> {
     val all = report.system.components
-    val named = listOf("screen" to "屏幕", "cpu" to "CPU", "mobile_radio" to "移动网络", "bluetooth" to "蓝牙")
+    val named = listOf("screen" to tr("屏幕", "Screen"), "cpu" to "CPU", "mobile_radio" to tr("移动网络", "Mobile network"), "bluetooth" to tr("蓝牙", "Bluetooth"))
     val main = named.map { (key, name) -> name to (all[key] ?: 0.0) }
-    return main + ("其他" to all.values.sum() - main.sumOf { it.second }) + ("未分项" to report.system.unallocated)
+    return main + (tr("其他", "Other") to all.values.sum() - main.sumOf { it.second }) + (tr("未分项", "Unaccounted") to report.system.unallocated)
 }
 
 @Composable
-private fun Breakdown(report: Report, ui: UiState, modifier: Modifier) = Section("硬件耗电", modifier, floating = true, onMore = { ui.tab = Tab.System }) {
+private fun Breakdown(report: Report, ui: UiState, modifier: Modifier) = Section(tr("硬件耗电", "Hardware drain"), modifier, floating = true, onMore = { ui.tab = Tab.System }) {
     val colors = LocalAppColors.current
     val parts = breakdown(report)
     val missing = report.system.missingComponents.map { componentName(it) }
     fun text(part: Pair<String, Double>) = (if (part.first == "CPU" && report.system.cpuEstimated) "≈" else "") + mah(part.second)
-    BoxWithConstraints(Modifier.describe(parts.joinToString("，") { if (it.first in missing) "${it.first} 未提供" else "${it.first} ${text(it)} 毫安时" })) {
+    BoxWithConstraints(Modifier.describe(parts.joinToString(tr("，", ", ")) { if (it.first in missing) tr("${it.first} 未提供", "${it.first} not reported") else tr("${it.first} ${text(it)} 毫安时", "${it.first} ${text(it)} milliamp hours") })) {
         val perRow = if (maxWidth < 290.dp) 1 else 2
         Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
             SegmentBar(parts.mapIndexed { i, part -> part.second to colors.components[i] }, Modifier.padding(bottom = 3.dp), height = 22.dp, radius = 7.dp)
@@ -336,7 +338,7 @@ private fun Breakdown(report: Report, ui: UiState, modifier: Modifier) = Section
                     for ((i, part) in row) {
                         val known = part.first !in missing
                         Legend(
-                            part.first, if (known) text(part) else "未提供", if (known) percent(part.second, report.drainMah) else "",
+                            part.first, if (known) text(part) else tr("未提供", "N/A"), if (known) percent(part.second, report.drainMah) else "",
                             colors.components[i], Modifier.weight(1f).alignByBaseline(),
                         )
                     }
@@ -362,12 +364,12 @@ private fun Legend(name: String, value: String, share: String, color: Color, mod
 }
 
 @Composable
-private fun ScreenOff(report: Report, ui: UiState, modifier: Modifier) = Section("熄屏表现", modifier, floating = true, onMore = { ui.tab = Tab.System }) {
+private fun ScreenOff(report: Report, ui: UiState, modifier: Modifier) = Section(tr("熄屏表现", "While the screen is off"), modifier, floating = true, onMore = { ui.tab = Tab.System }) {
     val system = report.system
     Metrics {
-        Metric(averageMa(system.screenOffMah, report.screenOffMs), "mA", "熄屏均值")
-        Metric(averageMa(system.deepDozeMah, system.deepIdleMs), "mA", "深睡均值")
-        Metric(percent(system.deepIdleMs.toDouble(), report.screenOffMs.toDouble()).removeSuffix("%"), "%", "深睡占比")
+        Metric(averageMa(system.screenOffMah, report.screenOffMs), "mA", tr("熄屏均值", "Screen-off avg"))
+        Metric(averageMa(system.deepDozeMah, system.deepIdleMs), "mA", tr("深睡均值", "Deep Doze avg"))
+        Metric(percent(system.deepIdleMs.toDouble(), report.screenOffMs.toDouble()).removeSuffix("%"), "%", tr("深睡占比", "Deep Doze share"))
     }
 }
 
@@ -378,8 +380,8 @@ fun UnavailablePage(source: Source, ui: UiState) {
     val dark = isDark()
     val ground = MiuixTheme.colorScheme.surface
     SubPage(
-        ui, "unavailable", title = "耗电透视", scene = remember(accent, dark, ground) { homeScene(accent, dark, ground) },
-        actions = { BarButton(MiuixIcons.Symbol.Help, "说明") { ui.open(Page.Help) } },
+        ui, "unavailable", title = tr("耗电透视", "Battery Lens"), scene = remember(accent, dark, ground) { homeScene(accent, dark, ground) },
+        actions = { BarButton(MiuixIcons.Symbol.Help, tr("说明", "Help")) { ui.open(Page.Help) } },
     ) {
         item {
             // 平时居中偏上；横屏或大字号放不下时撑高，往下滚就能看到按钮。
@@ -413,15 +415,15 @@ private fun Unavailable(source: Source, ui: UiState) {
     )
     if (problem.fix == Fix.OpenDebugging) {
         // 分屏时在旁边打开了无线调试，应用收不到通知，得让用户自己点。
-        SceneButton("已经打开，重新连接", Modifier.padding(top = 12.dp).width(264.dp), source::refresh)
+        SceneButton(tr("已经打开，重新连接", "I've turned it on, reconnect"), Modifier.padding(top = 12.dp).width(264.dp), source::refresh)
     }
     if (problem.others.isEmpty()) return
     Row(Modifier.padding(top = 12.dp).width(264.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         for (way in problem.others) {
-            SceneButton(spaced("改用${way.label}"), Modifier.weight(1f)) { source.use(way) }
+            SceneButton(spaced(tr("改用${way.label}", if (way == Way.Wireless) "Use wireless" else "Use ${way.label}")), Modifier.weight(1f)) { source.use(way) }
         }
     }
-    SceneNote("只执行固定的只读命令，选了 root 才会请求", Modifier.padding(top = 12.dp))
+    SceneNote(tr("只执行固定的只读命令，选了 root 才会请求", "Only fixed, read-only commands are run. Root is requested only if you choose it"), Modifier.padding(top = 12.dp))
 }
 
 @Composable

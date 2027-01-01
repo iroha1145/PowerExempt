@@ -25,6 +25,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import local.powerexempt.data.Parser
 import local.powerexempt.data.Query
 import local.powerexempt.data.Report
+import local.powerexempt.data.tr
 import local.powerexempt.ui.Fix
 import local.powerexempt.ui.Problem
 import local.powerexempt.ui.Way
@@ -33,8 +34,8 @@ import rikka.shizuku.Shizuku
 typealias Output = Map<Query, List<String>>
 
 /** 读不到数据，写的话直接给用户看。[canSwitch] 为真时换一条路可能有用，会列出别的读法。 */
-class ReadFailure(private val title: String, private val hint: String, private val action: String = "重试", private val fix: Fix = Fix.Retry, private val canSwitch: Boolean = true) : Exception(title) {
-    val text = if (hint.isEmpty()) title else "$title。$hint"
+class ReadFailure(private val title: String, private val hint: String, private val action: String = tr("重试", "Retry"), private val fix: Fix = Fix.Retry, private val canSwitch: Boolean = true) : Exception(title) {
+    val text = if (hint.isEmpty()) title else tr("$title。$hint", "$title. $hint")
 
     /** [tried] 是刚才没走通的那条路。 */
     fun problem(tried: Way?) = Problem(title, hint, action, fix, if (canSwitch) Way.entries.filter { it != tried && (fix != Fix.Pair || it != Way.Wireless) } else emptyList())
@@ -58,7 +59,7 @@ inline fun <T> callShizuku(block: () -> T): T = try {
     throw disconnected()
 }
 
-fun disconnected() = ReadFailure("Shizuku 断开了", "请确认 Shizuku 服务仍在运行后重试。")
+fun disconnected() = ReadFailure(tr("Shizuku 断开了", "Shizuku disconnected"), tr("请确认 Shizuku 服务仍在运行后重试。", "Make sure the Shizuku service is still running, then try again."))
 
 /** 首屏要用的查询，其余的打开对应页面才读。 */
 val Basics = Query.entries.filter { !it.onDemand }
@@ -66,18 +67,18 @@ val Basics = Query.entries.filter { !it.onDemand }
 /** 缺了哪一条，主要的数字都会错，不能当成零。 */
 private val Essential = listOf(Query.Packages, Query.Usage, Query.Checkin)
 
-fun Output.complete(): Output = if (Essential.all { it in this }) this else throw ReadFailure("没有读完整", "几项关键数据没有读完，数字会不准，所以没有显示。请重试。")
+fun Output.complete(): Output = if (Essential.all { it in this }) this else throw ReadFailure(tr("没有读完整", "Read incomplete"), tr("几项关键数据没有读完，数字会不准，所以没有显示。请重试。", "Some key data didn't finish reading, so the numbers would be off and nothing is shown. Please try again."))
 
 /** 整理成报告。看不懂，或者里面还没有耗电记录时抛出 [ReadFailure]。 */
 suspend fun Output.report(label: (String) -> String): Report {
     val labels = HashMap<String, String>()
     val report = withContext(Dispatchers.Default) { runCatching { Parser(this@report) { labels.getOrPut(it) { label(it) } }.parse() } }.getOrElse {
-        throw ReadFailure("看不懂系统给的数据", "系统输出格式不兼容：$it", canSwitch = false)
+        throw ReadFailure(tr("看不懂系统给的数据", "Can't make sense of the system's data"), tr("系统输出格式不兼容：$it", "The system's output is in an unsupported format: $it"), canSwitch = false)
     }
     if (report.apps.none { it.totalMah > 0 }) {
         val said = this[Query.Usage].orEmpty().firstOrNull { it.isNotBlank() }?.trim()
-        val hint = "刚拔电或刚重启时统计尚为空，请使用一段时间后再看。" + if (said == null) "" else "\n系统返回：${said.take(120)}"
-        throw ReadFailure("还没有耗电数据", hint, canSwitch = false)
+        val hint = tr("刚拔电或刚重启时统计尚为空，请使用一段时间后再看。", "The stats are still empty right after unplugging or restarting. Use the phone for a while, then check again.") + if (said == null) "" else tr("\n系统返回：${said.take(120)}", "\nSystem said: ${said.take(120)}")
+        throw ReadFailure(tr("还没有耗电数据", "No battery usage data yet"), hint, canSwitch = false)
     }
     return report
 }
@@ -137,7 +138,7 @@ class ShizukuReader(private val context: Context, private val patienceMs: Long =
             // 不放弃这一个的话，重试时 Shizuku 还是让我们接着等它。
             close()
             args = newArgs()
-            throw ReadFailure("Shizuku 没有响应", "读取服务启动超时（15 秒），请重试或重启 Shizuku。")
+            throw ReadFailure(tr("Shizuku 没有响应", "Shizuku isn't responding"), tr("读取服务启动超时（15 秒），请重试或重启 Shizuku。", "The read service took too long to start (15 sec). Try again or restart Shizuku."))
         }
         withContext(Dispatchers.IO.limitedParallelism(PARALLEL)) {
             queries.map { query -> async { query to QueryService.read(binder, query) } }.awaitAll().finished()
@@ -162,7 +163,7 @@ class ShizukuReader(private val context: Context, private val patienceMs: Long =
     }
 }
 
-private const val NO_ROOT = "请在 root 管理器中授予耗电透视权限（KernelSU 需先在管理器内手动放行）。"
+private val NO_ROOT get() = tr("请在 root 管理器中授予耗电透视权限（KernelSU 需先在管理器内手动放行）。", "Grant Battery Lens access in your root manager (with KernelSU, allow it in the manager by hand first).")
 
 /** 一批命令最多等这么久，包括用户在 root 管理器里点允许的时间。 */
 private const val LIMIT_MS = 120_000L
@@ -225,7 +226,7 @@ class RootReader(context: Context) : Reader {
     private val process = try {
         ProcessBuilder("su", "-c", commandLine(context)).start()
     } catch (e: IOException) {
-        throw ReadFailure("没有取得 root 权限", NO_ROOT)
+        throw ReadFailure(tr("没有取得 root 权限", "Root access not granted"), NO_ROOT)
     }
     private val talk = Conversation(process.inputStream, process.outputStream, ::close)
     @Volatile private var closed = false
@@ -240,7 +241,7 @@ class RootReader(context: Context) : Reader {
         talk.ask(queries).also { answered = true }
     } catch (e: IOException) {
         close()
-        throw if (answered) ReadFailure("root 进程断开了", "点刷新会重新请求 root。") else ReadFailure("没有取得 root 权限", NO_ROOT)
+        throw if (answered) ReadFailure(tr("root 进程断开了", "Root process disconnected"), tr("点刷新会重新请求 root。", "Tap refresh to request root again.")) else ReadFailure(tr("没有取得 root 权限", "Root access not granted"), NO_ROOT)
     }
 
     fun close() {

@@ -33,6 +33,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import local.powerexempt.data.tr
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
@@ -109,7 +110,7 @@ fun SubPage(
             material = barMaterial(),
             scrollBehavior = scrollBehavior,
             titleAlpha = { if (!titleOnScroll || listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 120) 1f else 0f },
-            navigationIcon = { if (onBack != null) GlassIconButton(onClick = onBack) { SymbolIcon(MiuixIcons.Symbol.ChevronBackward, "返回") } },
+            navigationIcon = { if (onBack != null) GlassIconButton(onClick = onBack) { SymbolIcon(MiuixIcons.Symbol.ChevronBackward, tr("返回", "Back")) } },
             actions = actions,
             bottomContent = {
                 if (tabs.isNotEmpty()) {

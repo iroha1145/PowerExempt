@@ -53,29 +53,30 @@ private val ServiceClient = Regex("""Client AppBindRecord\{\w+ ProcessRecord\{\w
 private val PushChannelLine = Regex("""mId='mipush\|([^|']+)\|([^']*)', mName=([^,]*),.*?mImportance=(-?\d+)""")
 private val AppSettings = Regex("""AppSettings: (\S+) \((\d+)\) importance=(\w+)""")
 
-private val FreezeReasons = listOf(
-    "repeat" to "再次冻结", "from system" to "系统冻结", "tobg" to "退到后台", "packet" to "网络包处理完",
-    "screen_off" to "熄屏", "screen_on" to "亮屏", "check binder" to "进程间调用处理完", "quick freeze" to "快速冻结", "new process" to "新启动的进程",
+/** 下面几张带译名的表每次现取，换了语言就跟着换。 */
+private val FreezeReasons get() = listOf(
+    "repeat" to tr("再次冻结", "Frozen again"), "from system" to tr("系统冻结", "Frozen by the system"), "tobg" to tr("退到后台", "Moved to the background"), "packet" to tr("网络包处理完", "Network packet handled"),
+    "screen_off" to tr("熄屏", "Screen off"), "screen_on" to tr("亮屏", "Screen on"), "check binder" to tr("进程间调用处理完", "Binder call handled"), "quick freeze" to tr("快速冻结", "Quick freeze"), "new process" to tr("新启动的进程", "Newly started process"),
 )
-private val ThawReasons = listOf(
-    "binder" to "跨进程调用", "screen_on" to "亮屏", "network" to "网络", "net " to "网络", "packet" to "网络",
-    "alarm" to "闹钟", "activity" to "打开界面", "broadcast" to "广播", "provider" to "数据接口访问",
-    "service" to "服务", "signal" to "信号", "ui_bar" to "通知与状态栏", "sleep exit" to "退出休眠", "process_start" to "启动进程", "pending_notify" to "待处理通知",
+private val ThawReasons get() = listOf(
+    "binder" to tr("跨进程调用", "Binder call"), "screen_on" to tr("亮屏", "Screen on"), "network" to tr("网络", "Network"), "net " to tr("网络", "Network"), "packet" to tr("网络", "Network"),
+    "alarm" to tr("闹钟", "Alarm"), "activity" to tr("打开界面", "Opening a screen"), "broadcast" to tr("广播", "Broadcast"), "provider" to tr("数据接口访问", "Content provider access"),
+    "service" to tr("服务", "Service"), "signal" to tr("信号", "Signal"), "ui_bar" to tr("通知与状态栏", "Notifications & status bar"), "sleep exit" to tr("退出休眠", "Leaving sleep"), "process_start" to tr("启动进程", "Process start"), "pending_notify" to tr("待处理通知", "Pending notification"),
 )
-private val ServiceTypes = listOf(
-    "数据同步", "媒体播放", "通话", "定位", "连接设备", "投屏录屏", "相机", "麦克风", "健康", "消息", "系统豁免",
-    "短时任务", "文件管理", "媒体处理",
+private val ServiceTypes get() = listOf(
+    tr("数据同步", "data sync"), tr("媒体播放", "media playback"), tr("通话", "phone call"), tr("定位", "location"), tr("连接设备", "connected device"), tr("投屏录屏", "media projection"), tr("相机", "camera"), tr("麦克风", "microphone"), tr("健康", "health"), tr("消息", "remote messaging"), tr("系统豁免", "system exempted"),
+    tr("短时任务", "short service"), tr("文件管理", "file management"), tr("媒体处理", "media processing"),
 )
 private const val SPECIAL_USE = 1 shl 30
 
-private val SystemUids = mapOf(
-    0 to "内核与 root", 1000 to "系统（system）", 1001 to "通信（radio）", 1002 to "蓝牙（bluetooth）", 1010 to "WLAN（wifi）",
-    1013 to "媒体（media）", 1021 to "GPS（gps）", 1027 to "NFC（nfc）", 1036 to "日志（logd）", 1041 to "音频（audioserver）",
-    1047 to "相机（cameraserver）", 1066 to "统计（statsd）", 1073 to "网络栈（network_stack）", 2000 to "shell",
+private val SystemUids get() = mapOf(
+    0 to tr("内核与 root", "Kernel & root"), 1000 to tr("系统（system）", "System (system)"), 1001 to tr("通信（radio）", "Telephony (radio)"), 1002 to tr("蓝牙（bluetooth）", "Bluetooth (bluetooth)"), 1010 to tr("WLAN（wifi）", "Wi-Fi (wifi)"),
+    1013 to tr("媒体（media）", "Media (media)"), 1021 to tr("GPS（gps）", "GPS (gps)"), 1027 to tr("NFC（nfc）", "NFC (nfc)"), 1036 to tr("日志（logd）", "Logging (logd)"), 1041 to tr("音频（audioserver）", "Audio (audioserver)"),
+    1047 to tr("相机（cameraserver）", "Camera (cameraserver)"), 1066 to tr("统计（statsd）", "Stats (statsd)"), 1073 to tr("网络栈（network_stack）", "Network stack (network_stack)"), 2000 to "shell",
 )
 
 /** 新版系统不再单独记这几种硬件的使用时长，只写在耗电估算里。 */
-private val HardwareNames = mapOf("audio" to "播放声音", "video" to "播放视频", "camera" to "相机", "flashlight" to "手电筒", "gnss" to "GPS")
+private val HardwareNames get() = mapOf("audio" to tr("播放声音", "Audio playback"), "video" to tr("播放视频", "Video playback"), "camera" to tr("相机", "Camera"), "flashlight" to tr("手电筒", "Flashlight"), "gnss" to "GPS")
 
 private const val MIN_MAH = 0.0005
 
@@ -162,7 +163,7 @@ class Parser(private val output: Map<Query, List<String>>, private val labelOf: 
 
     fun parse(): Report {
         val missing = Query.entries.filter { !it.onDemand && it !in output }
-        if (missing.isNotEmpty()) report.warnings += "这几条命令没有跑完，相关内容会缺：${missing.joinToString("、") { it.command.substringBefore(" |") }}"
+        if (missing.isNotEmpty()) report.warnings += tr("这几条命令没有跑完，相关内容会缺：${missing.joinToString("、") { it.command.substringBefore(" |") }}", "These commands didn't finish, so related data will be missing: ${missing.joinToString(", ") { it.command.substringBefore(" |") }}")
         readPackages()
         lines(Query.Checkin).forEach { readCheckin(it.trim()) }
         readUsage()
@@ -220,7 +221,7 @@ class Parser(private val output: Map<Query, List<String>>, private val labelOf: 
             buckets[line.substringBeforeLast(':', "").trim().ifEmpty { continue }] =
                 line.substringAfterLast(':').trim().toIntOrNull() ?: continue
         }
-        if (packagesByUid.isEmpty()) report.warnings += "包列表为空"
+        if (packagesByUid.isEmpty()) report.warnings += tr("包列表为空", "The package list is empty")
     }
 
     /** 历史开头那一行写着清零时的电量和充电状态。时间对得上、又正好拔着充电器，才当作这次统计的起点。 */
@@ -340,10 +341,10 @@ class Parser(private val output: Map<Query, List<String>>, private val labelOf: 
         close()
         if (system.components.isNotEmpty() && "cpu" !in system.components) addCpu()
         if (system.components.isNotEmpty()) system.unallocated = (report.drainMah - system.components.values.sum()).coerceAtLeast(0.0)
-        if (usage.isEmpty()) report.warnings += "没有解析到耗电数据"
+        if (usage.isEmpty()) report.warnings += tr("没有解析到耗电数据", "No battery usage data could be parsed")
         val broken = system.components.filterValues { it > report.drainMah }.keys
-        if (broken.isNotEmpty()) report.warnings += "${broken.joinToString("、") { componentName(it) }}的估算比总耗电还大，这次的数值不可信"
-        if (appsTotal >= 10 && allTotal < appsTotal / 2) report.warnings += "系统这次给出的耗电估算不完整，稍后刷新再看"
+        if (broken.isNotEmpty()) report.warnings += tr("${broken.joinToString("、") { componentName(it) }}的估算比总耗电还大，这次的数值不可信", "The estimate for ${broken.joinToString(", ") { componentName(it) }} is larger than the total drain, so this round's numbers can't be trusted")
+        if (appsTotal >= 10 && allTotal < appsTotal / 2) report.warnings += tr("系统这次给出的耗电估算不完整，稍后刷新再看", "The system's battery estimates are incomplete this time. Refresh again later")
     }
 
     /** 补上系统没给的 CPU 耗电。各项加起来不能超过实测的放电量，超了就按比例压下来。 */
@@ -359,7 +360,7 @@ class Parser(private val output: Map<Query, List<String>>, private val labelOf: 
             app.totalMah += total
             app.components.add("cpu", total)
             app.screenOffCpuMah = share.screenOff * scale
-            app.raw = (app.raw + "\n应用估算 cpu=${mah(total)}（其中熄屏 ${mah(app.screenOffCpuMah)}）").trim()
+            app.raw = (app.raw + tr("\n应用估算 cpu=${mah(total)}（其中熄屏 ${mah(app.screenOffCpuMah)}）", "\nEstimated by this app: cpu=${mah(total)} (${mah(app.screenOffCpuMah)} with the screen off)")).trim()
             app.screenOffMah += app.screenOffCpuMah
             // 没有前后台之分。熄屏时一定不在前台；亮屏时的，只有从没到过前台的应用才能肯定是后台，其余的留在不分前后台里。
             // 旧系统不给前台时长，都当作到过前台。
@@ -415,8 +416,8 @@ class Parser(private val output: Map<Query, List<String>>, private val labelOf: 
                     system.deepIdleCount = f[14].toInt()
                     system.lightIdleMs = f[19].toLong()
                 }
-                "wr" -> readWake(f, 0).let { if (it.timeMs > 0 || it.count > 0) system.wakeReasons += Wake(it.name.ifBlank { "(未命名)" }, it.timeMs, it.count) }
-                "kwl" -> readWake(f, 2).let { if (it.timeMs > 0 || it.count > 0) system.kernelWakelocks += Wake(it.name.ifBlank { "(未命名)" }, it.timeMs, it.count) }
+                "wr" -> readWake(f, 0).let { if (it.timeMs > 0 || it.count > 0) system.wakeReasons += Wake(it.name.ifBlank { tr("(未命名)", "(unnamed)") }, it.timeMs, it.count) }
+                "kwl" -> readWake(f, 2).let { if (it.timeMs > 0 || it.count > 0) system.kernelWakelocks += Wake(it.name.ifBlank { tr("(未命名)", "(unnamed)") }, it.timeMs, it.count) }
                 "wua" -> {
                     val times = f.last().toInt()
                     val stats = report.statsOf(uid)
@@ -451,11 +452,11 @@ class Parser(private val output: Map<Query, List<String>>, private val labelOf: 
                 }
                 // 传感器编号 -10000 是 GPS，其余编号各机型不同，认不出来。第 5 项是几个应用同时用时分摊过的，第 8 项才是实际时长。
                 "sr" -> if (f[4] == "-10000") use(uid, "GPS", f[8].toLong(), f[6].toInt())
-                "cam" -> use(uid, "相机", f[4].toLong(), f[5].toInt())
-                "aud" -> use(uid, "播放声音", f[4].toLong())
-                "vid" -> use(uid, "播放视频", f[4].toLong())
-                "fla" -> use(uid, "手电筒", f[4].toLong())
-                "wfl" -> use(uid, "扫描 Wi-Fi", f[12].toLong(), f[7].toInt())
+                "cam" -> use(uid, tr("相机", "Camera"), f[4].toLong(), f[5].toInt())
+                "aud" -> use(uid, tr("播放声音", "Audio playback"), f[4].toLong())
+                "vid" -> use(uid, tr("播放视频", "Video playback"), f[4].toLong())
+                "fla" -> use(uid, tr("手电筒", "Flashlight"), f[4].toLong())
+                "wfl" -> use(uid, tr("扫描 Wi-Fi", "Wi-Fi scanning"), f[12].toLong(), f[7].toInt())
                 "blem" -> report.statsOf(uid).run {
                     scanCount = f[5].toInt()
                     scanMs = f[7].toLong()
@@ -516,7 +517,7 @@ class Parser(private val output: Map<Query, List<String>>, private val labelOf: 
             val seen = hashSetOf<String>()
             for (line in lines(Query.MiPush)) {
                 val (pkg, receiver) = Receiver.find(line)?.destructured ?: continue
-                if (seen.add(pkg)) hit(Tag.MiPush, pkg, "接收器 $receiver")
+                if (seen.add(pkg)) hit(Tag.MiPush, pkg, tr("接收器 $receiver", "receiver $receiver"))
             }
         }
         readUidTags(Tag.DataExempt, Query.DataAllowed)
@@ -554,16 +555,16 @@ class Parser(private val output: Map<Query, List<String>>, private val labelOf: 
             }
             val m = SmartPowerEntry.find(line) ?: continue
             val name = m.groupValues[1]
-            val source = "来源：" + m.groupValues[2].trim().trimEnd(',', ' ')
+            val source = tr("来源：", "Source: ") + m.groupValues[2].trim().trimEnd(',', ' ')
             val kinds = m.groupValues[3].split(",").map { it.trim() }
             when {
                 section.startsWith("PackageWhiteList") -> packageTags.forEach { (kind, tag) -> if (kind in kinds) hit(tag, name, source) }
-                section.startsWith("ProcessWhiteList") -> packageOf(name, all)?.let { hit(Tag.SleepProcess, it, "$name（$source）") }
+                section.startsWith("ProcessWhiteList") -> packageOf(name, all)?.let { hit(Tag.SleepProcess, it, tr("$name（$source）", "$name ($source)")) }
                 section.startsWith("UidWhiteList") || section.startsWith("PidWhiteList") ->
                     packageOf(name, all)?.let { hit(Tag.SleepTemporary, it, text) }
             }
         }
-        if (!system.hasSmartPower) report.warnings += "没有读到小米 SmartPower 名单，当前系统可能不提供该服务"
+        if (!system.hasSmartPower) report.warnings += tr("没有读到小米 SmartPower 名单，当前系统可能不提供该服务", "Couldn't read Xiaomi's SmartPower lists. This system may not provide the service")
     }
 
     /** 条目是“进程名 + 广播动作”直接拼接，没有分隔符，只能靠动作的常见前缀来断开。 */
@@ -596,7 +597,7 @@ class Parser(private val output: Map<Query, List<String>>, private val labelOf: 
         }
         report.apps.forEach { app -> app.hits.sortBy { it.tag } }
         for ((uid, packages) in packagesByUid) {
-            report.uidNames[uid] = SystemUids[uid] ?: (packages[0] + if (packages.size > 1) " 等 ${packages.size} 个包" else "")
+            report.uidNames[uid] = SystemUids[uid] ?: (packages[0] + if (packages.size > 1) tr(" 等 ${packages.size} 个包", " and ${packages.size - 1} more") else "")
         }
         report.apps.filter { it.sharedBy <= 1 }.forEach { report.uidNames[it.uid] = it.label }
     }
@@ -610,18 +611,18 @@ class Parser(private val output: Map<Query, List<String>>, private val labelOf: 
         app.packages += packages.ifEmpty { removed.orEmpty() }
         app.label = SystemUids[uid] ?: when {
             packages.isNotEmpty() -> labelOf(packages[0]) + userSuffix(uid)
-            owner != null -> labelOf(owner) + "（隐私计算）" + userSuffix(uid)
-            removed != null -> labelOf(removed[0]) + (if (removed.size > 1) " 等 ${removed.size} 个包" else "") + "（已卸载）"
-            uid % 100_000 in 10_000 until 20_000 -> "已卸载的应用（uid $uid）"
-            else -> "系统进程（uid $uid）"
+            owner != null -> labelOf(owner) + tr("（隐私计算）", " (private compute)") + userSuffix(uid)
+            removed != null -> labelOf(removed[0]) + (if (removed.size > 1) tr(" 等 ${removed.size} 个包", " and ${removed.size - 1} more") else "") + tr("（已卸载）", " (uninstalled)")
+            uid % 100_000 in 10_000 until 20_000 -> tr("已卸载的应用（uid $uid）", "Uninstalled app (uid $uid)")
+            else -> tr("系统进程（uid $uid）", "System process (uid $uid)")
         }
         return app
     }
 
     private fun userSuffix(uid: Int) = when (val user = uid / USER_UIDS) {
         0 -> ""
-        CLONE_USER -> "（双开）"
-        else -> "（用户 $user）"
+        CLONE_USER -> tr("（双开）", " (dual app)")
+        else -> tr("（用户 $user）", " (user $user)")
     }
 
     private fun attach(app: AppUsage, pkg: String) {
@@ -696,7 +697,7 @@ class Parser(private val output: Map<Query, List<String>>, private val labelOf: 
         }
         rest.stateMs += whole.stateMs
         rest.hits += uidHits
-        rest.label = (SystemUids[uid] ?: "uid $uid") + " · 未归属到包"
+        rest.label = (SystemUids[uid] ?: "uid $uid") + tr(" · 未归属到包", " · unattributed")
         if (rest.totalMah > MIN_MAH) report.apps += rest
     }
 
@@ -746,11 +747,11 @@ class Parser(private val output: Map<Query, List<String>>, private val labelOf: 
         Thaw.find(event)?.let { return thaw(it.groupValues[1].toInt(), reason(it.groupValues[2], ThawReasons), time) }
         SceneFreeze.find(event)?.let { m ->
             val scene = m.groupValues[1]
-            val text = if (scene == "LM") "启动应用时冻结" else "场景冻结（${scene.substring(3)}）"
+            val text = if (scene == "LM") tr("启动应用时冻结", "Frozen during app launch") else tr("场景冻结（${scene.substring(3)}）", "Scene freeze (${scene.substring(3)})")
             return uids(m.groupValues[2]).forEach { freeze(it, text, time) }
         }
         SceneThaw.find(event)?.let { m ->
-            val text = if (m.groupValues[1] == "LM") "启动结束" else "场景结束"
+            val text = if (m.groupValues[1] == "LM") tr("启动结束", "Launch finished") else tr("场景结束", "Scene ended")
             return uids(m.groupValues[3]).forEach { thaw(it, text, time) }
         }
         Died.find(event)?.let { report.statsOf(it.groupValues[1].toInt()).died++ }
@@ -759,20 +760,20 @@ class Parser(private val output: Map<Query, List<String>>, private val labelOf: 
     private fun reason(text: String, names: List<Pair<String, String>>): String {
         val raw = text.trim()
         val name = names.firstOrNull { it.first in raw.lowercase(Locale.ROOT) }?.second ?: return raw
-        return "$name（$raw）"
+        return tr("$name（$raw）", "$name ($raw)")
     }
 
     private fun freeze(uid: Int, reason: String, time: String) = report.statsOf(uid).run {
         frozen++
         freezeReasons.bump(reason)
-        log("$time 冻结：$reason")
+        log(tr("$time 冻结：$reason", "$time Frozen: $reason"))
     }
 
     private fun thaw(uid: Int, reason: String, time: String) = report.statsOf(uid).run {
         thawed++
         thawReasons.bump(reason)
         system.thawReasons.bump(reason)
-        log("$time 解冻：$reason")
+        log(tr("$time 解冻：$reason", "$time Unfrozen: $reason"))
     }
 
     private fun readProcesses() = lines(Query.Lru).mapNotNull { line ->
@@ -801,7 +802,7 @@ class Parser(private val output: Map<Query, List<String>>, private val labelOf: 
                     val types = foreground.groupValues[1].toUInt(16).toInt()
                     service.foreground = true
                     service.types = (ServiceTypes.filterIndexed { i, _ -> types and (1 shl i) != 0 } +
-                        listOfNotNull("特殊用途".takeIf { types and SPECIAL_USE != 0 })).joinToString("、")
+                        listOfNotNull(tr("特殊用途", "special use").takeIf { types and SPECIAL_USE != 0 })).joinToString(tr("、", ", "))
                 }
                 caller != null -> if (service.caller.isEmpty()) service.caller = caller.groupValues[1]
                 else -> ServiceClient.find(line)?.let { if (it.groupValues[1] !in service.clients) service.clients += it.groupValues[1] }

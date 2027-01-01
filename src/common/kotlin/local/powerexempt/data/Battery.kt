@@ -11,20 +11,20 @@ data class Battery(
 ) {
     val state: String
         get() = when (status) {
-            "charging" -> (if (plug == "wireless") "无线充电中" else "充电中") + if (draining) "，仍在掉电" else ""
-            "full" -> "已充满"
-            "not-charging" -> "未在充电"
-            "discharging" -> "放电中"
+            "charging" -> (if (plug == "wireless") tr("无线充电中", "Charging wirelessly") else tr("充电中", "Charging")) + if (draining) tr("，仍在掉电", ", still draining") else ""
+            "full" -> tr("已充满", "Fully charged")
+            "not-charging" -> tr("未在充电", "Not charging")
+            "discharging" -> tr("放电中", "Discharging")
             else -> ""
         }
 
     /** 系统认为电池不正常时才有。 */
     val trouble: String?
         get() = when (health) {
-            "overheat" -> "系统提示电池过热"
-            "cold" -> "系统提示电池过冷"
-            "over-voltage" -> "系统提示电压过高"
-            "dead", "failure" -> "系统提示电池故障"
+            "overheat" -> tr("系统提示电池过热", "System reports the battery is overheating")
+            "cold" -> tr("系统提示电池过冷", "System reports the battery is too cold")
+            "over-voltage" -> tr("系统提示电压过高", "System reports over-voltage")
+            "dead", "failure" -> tr("系统提示电池故障", "System reports a battery fault")
             else -> null
         }
 }

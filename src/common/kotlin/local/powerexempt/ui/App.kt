@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.RoundedCornerShape
+import local.powerexempt.data.Lang
 import local.powerexempt.data.Report
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
@@ -185,7 +186,10 @@ private fun Single(source: Source, ui: UiState, layout: PaneLayout, height: Dp) 
     }
 }
 
-private val MainTabs by lazy { Tab.entries.map { GlassNavigationItem(TabIcons[it.ordinal].toImageVector(), it.label, it.label) } }
+/** 每种语言各建一份，换了语言不用重启应用。 */
+private val MainTabs = HashMap<Boolean, List<GlassNavigationItem>>()
+
+private fun mainTabs() = MainTabs.getOrPut(Lang.english) { Tab.entries.map { GlassNavigationItem(TabIcons[it.ordinal].toImageVector(), it.label, it.label) } }
 
 /** 点导航换页签时轻震一下，点当前页签不震。强弱和开关跟随系统的触感设置。 */
 @Composable
@@ -210,7 +214,7 @@ private fun WithNavigation(ui: UiState, rail: Boolean, fade: Float, content: @Co
     if (rail) {
         SideRail(ui, backdrop, switch)
     } else {
-        FloatingBar(MainTabs, ui.tab.ordinal, { switch(Tab.entries[it]) }, backdrop, Modifier.align(Alignment.BottomCenter))
+        FloatingBar(mainTabs(), ui.tab.ordinal, { switch(Tab.entries[it]) }, backdrop, Modifier.align(Alignment.BottomCenter))
     }
 }
 

@@ -9,18 +9,19 @@ class ProcessLog(val from: Long, val byUid: Map<Int, List<ProcessEvent>>, val me
 private val EventLine = Regex("""^\s*(\d+)\.(\d{3})\s+\d+\s+\d+\s+\w\s+(\w+)\s*:\s*\[(.*)\]\s*$""")
 private val FirstTime = Regex("""^\s*(\d+)\.(\d{3})\s""")
 
-private val StartReasons = mapOf(
-    "activity" to "打开界面", "top-activity" to "打开界面", "next-top-activity" to "打开界面", "prestart-top-activity" to "提前准备界面",
-    "bound-service" to "服务被绑定", "started-service" to "服务被启动", "service" to "服务被启动", "broadcast" to "收到广播",
-    "content provider" to "数据接口被读取", "backup" to "备份", "restart" to "被系统重启", "fastrestart" to "快速重启", "preloaded" to "预加载",
+/** 这两张表每次现取，换了语言就跟着换。 */
+private val StartReasons get() = mapOf(
+    "activity" to tr("打开界面", "Opening a screen"), "top-activity" to tr("打开界面", "Opening a screen"), "next-top-activity" to tr("打开界面", "Opening a screen"), "prestart-top-activity" to tr("提前准备界面", "Pre-starting a screen"),
+    "bound-service" to tr("服务被绑定", "Service bound"), "started-service" to tr("服务被启动", "Service started"), "service" to tr("服务被启动", "Service started"), "broadcast" to tr("收到广播", "Broadcast received"),
+    "content provider" to tr("数据接口被读取", "Content provider accessed"), "backup" to tr("备份", "Backup"), "restart" to tr("被系统重启", "Restarted by the system"), "fastrestart" to tr("快速重启", "Fast restart"), "preloaded" to tr("预加载", "Preloaded"),
 )
-private val EndReasons = listOf(
-    "swipeupclean" to "上滑清理", "lockscreenclean" to "锁屏清理", "autoidlekill" to "空闲清理", "optimizationclean" to "系统优化清理",
-    "killduetopackageupdate" to "应用更新", "sync transaction while" to "冻结期同步调用", "nirvana" to "缓存回收", "cch-empty" to "空缓存回收",
-    "isolated not needed" to "隔离进程用完", "empty #" to "空进程太多", "cached #" to "缓存进程太多", "too many background" to "后台进程太多",
-    "from process" to "被其他进程结束", "from pid" to "被其他进程结束", "umms" to "系统内存管理", "lowmemory" to "内存不足回收",
-    "excessive cpu" to "后台占用 CPU 过多", "remove task" to "任务被移除", "depends on provider" to "依赖的进程结束了",
-    "user request" to "用户结束", "anr" to "无响应", "crash" to "崩溃",
+private val EndReasons get() = listOf(
+    "swipeupclean" to tr("上滑清理", "Swiped away"), "lockscreenclean" to tr("锁屏清理", "Lock-screen cleanup"), "autoidlekill" to tr("空闲清理", "Idle cleanup"), "optimizationclean" to tr("系统优化清理", "System optimization cleanup"),
+    "killduetopackageupdate" to tr("应用更新", "App update"), "sync transaction while" to tr("冻结期同步调用", "Sync call while frozen"), "nirvana" to tr("缓存回收", "Cache reclaimed"), "cch-empty" to tr("空缓存回收", "Empty cache reclaimed"),
+    "isolated not needed" to tr("隔离进程用完", "Isolated process no longer needed"), "empty #" to tr("空进程太多", "Too many empty processes"), "cached #" to tr("缓存进程太多", "Too many cached processes"), "too many background" to tr("后台进程太多", "Too many background processes"),
+    "from process" to tr("被其他进程结束", "Killed by another process"), "from pid" to tr("被其他进程结束", "Killed by another process"), "umms" to tr("系统内存管理", "System memory management"), "lowmemory" to tr("内存不足回收", "Low memory"),
+    "excessive cpu" to tr("后台占用 CPU 过多", "Too much CPU in the background"), "remove task" to tr("任务被移除", "Task removed"), "depends on provider" to tr("依赖的进程结束了", "A process it depends on died"),
+    "user request" to tr("用户结束", "Stopped by the user"), "anr" to tr("无响应", "Not responding (ANR)"), "crash" to tr("崩溃", "Crashed"),
 )
 
 /** 原因里常带着包名，“anr”“crash”这种短词要整词才算，免得把 com.tianrun 认成无响应。 */
@@ -37,6 +38,7 @@ internal fun parseProcessLog(events: List<String>, memory: List<String>, uidOf: 
     // 被系统结束时先有 am_kill（带原因），紧接着是 am_proc_died。
     val killed = hashMapOf<String, String>()
     var from = 0L
+    val startReasons = StartReasons
     for (line in events) {
         if (from == 0L) FirstTime.find(line)?.let { from = it.groupValues[1].toLong() * 1000 + it.groupValues[2].toLong() }
         val m = EventLine.find(line) ?: continue
@@ -49,12 +51,12 @@ internal fun parseProcessLog(events: List<String>, memory: List<String>, uidOf: 
                 uids[f[1]] = uid
                 val type = f.getOrElse(4) { "" }
                 val component = f.drop(5).joinToString(",").removeSurrounding("{", "}")
-                byUid.getOrPut(uid) { mutableListOf() } += ProcessEvent(time, f[3], true, StartReasons[type.lowercase().removePrefix("next-")] ?: type, component)
+                byUid.getOrPut(uid) { mutableListOf() } += ProcessEvent(time, f[3], true, startReasons[type.lowercase().removePrefix("next-")] ?: type, component)
             }
             "am_kill" -> killed[f[1]] = f.drop(4).let { if (it.size > 1 && it.last().toLongOrNull() != null) it.dropLast(1) else it }.joinToString(",")
             "am_proc_died" -> {
                 val uid = uids.remove(f[1]) ?: uidOf(f[2])?.let { it + (f[0].toIntOrNull() ?: 0) * USER_UIDS } ?: continue
-                byUid.getOrPut(uid) { mutableListOf() } += ProcessEvent(time, f[2], false, killed.remove(f[1])?.let(::endReason) ?: "没有记录原因")
+                byUid.getOrPut(uid) { mutableListOf() } += ProcessEvent(time, f[2], false, killed.remove(f[1])?.let(::endReason) ?: tr("没有记录原因", "No reason recorded"))
             }
         }
     }

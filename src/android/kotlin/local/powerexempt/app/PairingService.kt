@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import local.powerexempt.adb.Identity
+import local.powerexempt.data.tr
 import local.powerexempt.hyper.R
 import local.powerexempt.ui.CODE_LENGTH
 import local.powerexempt.ui.PairStep
@@ -62,7 +63,7 @@ class PairingService : Service() {
     /** 每次从应用里点过来，都重新算三分钟。 */
     private fun listen() {
         getSystemService(NotificationManager::class.java)
-            .createNotificationChannel(NotificationChannel(CHANNEL, "无线调试配对", NotificationManager.IMPORTANCE_HIGH))
+            .createNotificationChannel(NotificationChannel(CHANNEL, tr("无线调试配对", "Wireless debugging pairing"), NotificationManager.IMPORTANCE_HIGH))
         if (step.value != PairStep.Working) step.value = if (port == null) PairStep.Waiting else PairStep.Ready
         startForeground(NOTIFICATION, notification(step.value))
         if (watching?.isActive != true) watching = scope.launch {
@@ -91,7 +92,7 @@ class PairingService : Service() {
         if (step.value == PairStep.Working) return
         if (target == null) return show(PairStep.Wrong)
         // 弹窗还开着，改对就行。
-        if (code.length != CODE_LENGTH) return show(PairStep.Ready, "刚才填的不是 $CODE_LENGTH 位数字")
+        if (code.length != CODE_LENGTH) return show(PairStep.Ready, tr("刚才填的不是 $CODE_LENGTH 位数字", "That wasn't a $CODE_LENGTH-digit number"))
         show(PairStep.Working)
         attempt = scope.launch {
             val result = withContext(Dispatchers.IO) { pairAndSave(target, code) }
@@ -140,13 +141,13 @@ class PairingService : Service() {
 
     private fun notification(step: PairStep, note: String? = null): Notification {
         val (title, text) = when (step) {
-            PairStep.Ready -> "填写 6 位配对码" to "点“填写”，输入弹窗里的数字"
-            PairStep.Working -> "正在配对…" to null
-            PairStep.Wrong -> "配对码不对，或者弹窗已经关了" to "请再点一次“使用配对码配对设备”"
-            PairStep.Done -> "配对成功" to "点这里回到耗电透视"
-            PairStep.TimedOut -> "等得太久，已经停下" to "点这里回到耗电透视重新开始"
-            PairStep.Unsaved, PairStep.Failed -> "没能配对" to "点这里回到耗电透视看原因"
-            else -> "正在等配对码" to "在“无线调试”里点“使用配对码配对设备”"
+            PairStep.Ready -> tr("填写 6 位配对码", "Enter the 6-digit pairing code") to tr("点“填写”，输入弹窗里的数字", "Tap “Enter code” and type the digits from the dialog")
+            PairStep.Working -> tr("正在配对…", "Pairing…") to null
+            PairStep.Wrong -> tr("配对码不对，或者弹窗已经关了", "Wrong code, or the dialog has closed") to tr("请再点一次“使用配对码配对设备”", "Tap “Pair device with pairing code” again")
+            PairStep.Done -> tr("配对成功", "Paired") to tr("点这里回到耗电透视", "Tap to return to Battery Lens")
+            PairStep.TimedOut -> tr("等得太久，已经停下", "Stopped after waiting too long") to tr("点这里回到耗电透视重新开始", "Tap to return to Battery Lens and start over")
+            PairStep.Unsaved, PairStep.Failed -> tr("没能配对", "Pairing failed") to tr("点这里回到耗电透视看原因", "Tap to return to Battery Lens and see why")
+            else -> tr("正在等配对码", "Waiting for the pairing code") to tr("在“无线调试”里点“使用配对码配对设备”", "In Wireless debugging, tap “Pair device with pairing code”")
         }
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_monochrome).setContentTitle(note ?: title).setContentText(text)
@@ -158,8 +159,8 @@ class PairingService : Service() {
     /** 系统要把填的内容写进这个意图，所以它得是可变的。 */
     private fun reply(): Notification.Action {
         val intent = PendingIntent.getService(this, 1, Intent(this, PairingService::class.java), PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        return Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_monochrome), "填写", intent)
-            .addRemoteInput(RemoteInput.Builder(CODE).setLabel("6 位配对码").build()).build()
+        return Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_monochrome), tr("填写", "Enter code"), intent)
+            .addRemoteInput(RemoteInput.Builder(CODE).setLabel(tr("6 位配对码", "6-digit pairing code")).build()).build()
     }
 
     companion object {

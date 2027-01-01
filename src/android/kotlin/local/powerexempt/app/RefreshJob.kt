@@ -18,6 +18,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import local.powerexempt.data.Query
 import local.powerexempt.data.hasUsage
+import local.powerexempt.data.tr
 import local.powerexempt.ui.BackgroundRun
 import local.powerexempt.ui.Every
 import local.powerexempt.ui.Way
@@ -69,7 +70,7 @@ class RefreshJob : JobService() {
         val at = System.currentTimeMillis()
         val output = when (Way.entries.firstOrNull { it.name == settings(this).getString(WAY, null) }) {
             Way.Wireless -> {
-                val identity = KeyStore(this).saved ?: throw ReadFailure("需要重新配对", "")
+                val identity = KeyStore(this).saved ?: throw ReadFailure(tr("需要重新配对", "Pairing needed again"), "")
                 val reader = WirelessReader(this, identity, quiet = { true })
                 try {
                     reader.read(Basics)
@@ -78,8 +79,8 @@ class RefreshJob : JobService() {
                 }
             }
             Way.Shizuku -> callShizuku {
-                if (!shizukuRuns(BINDER_MS)) throw ReadFailure("没等到 Shizuku", "")
-                if (!ShizukuReader.allowed) throw ReadFailure("Shizuku 没有授权", "")
+                if (!shizukuRuns(BINDER_MS)) throw ReadFailure(tr("没等到 Shizuku", "Shizuku didn't show up"), "")
+                if (!ShizukuReader.allowed) throw ReadFailure(tr("Shizuku 没有授权", "Shizuku permission not granted"), "")
                 val reader = ShizukuReader(this)
                 try {
                     reader.read(Basics)
@@ -87,12 +88,12 @@ class RefreshJob : JobService() {
                     reader.close()
                 }
             }
-            else -> throw ReadFailure("还没有选好读取方式", "")
+            else -> throw ReadFailure(tr("还没有选好读取方式", "No access method chosen yet"), "")
         }.complete()
         // 刚清零时是空的，存了会冲掉还能看的那一份。只看一眼，不整理，省些电。
-        if (!hasUsage(output.getValue(Query.Usage))) throw ReadFailure("还没有耗电数据", "")
+        if (!hasUsage(output.getValue(Query.Usage))) throw ReadFailure(tr("还没有耗电数据", "No battery usage data yet"), "")
         val snapshot = Snapshot(at, output)
-        if (!withContext(Dispatchers.IO) { Snapshots.save(this@RefreshJob, snapshot) }) throw ReadFailure("没能存下来", "")
+        if (!withContext(Dispatchers.IO) { Snapshots.save(this@RefreshJob, snapshot) }) throw ReadFailure(tr("没能存下来", "Couldn't save the data"), "")
         Snapshots.fresh.tryEmit(snapshot)
     }
 

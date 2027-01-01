@@ -38,12 +38,14 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import local.powerexempt.data.AppUsage
 import local.powerexempt.data.Battery
+import local.powerexempt.data.Lang
 import local.powerexempt.data.ProcessLog
 import local.powerexempt.data.Query
 import local.powerexempt.data.Report
 import local.powerexempt.data.Timeline
 import local.powerexempt.data.parseProcesses
 import local.powerexempt.data.parseTimeline
+import local.powerexempt.data.tr
 import local.powerexempt.ui.Accent
 import local.powerexempt.ui.Every
 import local.powerexempt.ui.Extra
@@ -112,6 +114,9 @@ class Session(private val app: Application) : AndroidViewModel(app), Source {
 
     /** 按需读取沿用当前报告的来源。报告是存下来的旧数据时为空，等新的读来再说。 */
     private var reportReader: Reader? = null
+
+    /** 手上的报告是按哪种语言整理的。原因、名称这些文字在整理时就定了，换了系统语言要重读一次。 */
+    private var reportEnglish = Lang.english
 
     /** 接下来用哪条路，空着就看 Shizuku 在不在。读成过的会记下，下次打开直接用。 */
     private var chosen = Way.entries.firstOrNull { it.name == settings.getString(WAY, null) }
@@ -236,7 +241,7 @@ class Session(private val app: Application) : AndroidViewModel(app), Source {
         report == null && again -> true
         Page.Pair in ui.pages -> false
         report == null -> chosen != null && old(triedAt)
-        else -> reportReader == null || old(readAt ?: 0)
+        else -> reportReader == null || old(readAt ?: 0) || reportEnglish != Lang.english
     }
 
     private fun loadOwed() = owed.toList().also { owed.clear() }.forEach(::load)
@@ -279,7 +284,7 @@ class Session(private val app: Application) : AndroidViewModel(app), Source {
     override fun refresh() = start(ask = true)
 
     override fun use(way: Way) {
-        if (job?.isActive == true) return toast("正在读取，读完再换")
+        if (job?.isActive == true) return toast(tr("正在读取，读完再换", "Still reading. Switch once it's done"))
         if (way == Way.Wireless && KeyStore(app).saved == null) return ui.open(Page.Pair)
         chosen = way
         start(ask = true)
@@ -288,9 +293,9 @@ class Session(private val app: Application) : AndroidViewModel(app), Source {
     override val resident get() = wireless?.resident == true
 
     override fun stopResident() {
-        if (job?.isActive == true || loading.isNotEmpty()) return toast("正在读取，读完再停")
+        if (job?.isActive == true || loading.isNotEmpty()) return toast(tr("正在读取，读完再停", "Still reading. Stop it once that's done"))
         viewModelScope.launch {
-            toast(if (wireless?.stop() == false) "没能停下来，请再点一次" else "后台服务已停止，下次刷新或打开应用时会重新连接")
+            toast(if (wireless?.stop() == false) tr("没能停下来，请再点一次", "Couldn't stop it. Tap again") else tr("后台服务已停止，下次刷新或打开应用时会重新连接", "Background service stopped. It will reconnect the next time you refresh or open the app"))
         }
     }
 
@@ -327,7 +332,7 @@ class Session(private val app: Application) : AndroidViewModel(app), Source {
         try {
             app.startActivity(intent)
         } catch (e: ActivityNotFoundException) {
-            toast("没有找到开发者选项，请先在“关于手机”里连续点按版本号 7 次")
+            toast(tr("没有找到开发者选项，请先在“关于手机”里连续点按版本号 7 次", "Developer options not found. First tap the build number 7 times in About phone"))
         }
     }
 
@@ -337,7 +342,7 @@ class Session(private val app: Application) : AndroidViewModel(app), Source {
         triedAt = System.currentTimeMillis()
         autoSince = if (ask) null else triedAt
         val fresh = viewModelScope.launch {
-            busy = "正在准备…"
+            busy = tr("正在准备…", "Getting ready…")
             if (report == null) problem = null
             val failure = try {
                 if (report == null) withContext(Dispatchers.IO) { Snapshots.read(app) }?.let { showSaved(it) }
@@ -370,7 +375,7 @@ class Session(private val app: Application) : AndroidViewModel(app), Source {
                 toast(failure.text)
                 if (chosen == Way.Wireless && shown.fix == Fix.Pair) ui.open(Page.Pair)
             } else if (visible && (ui.tab != Tab.Overview || ui.pages.isNotEmpty())) {
-                toast("没能自动刷新：${shown.title}")
+                toast(tr("没能自动刷新：${shown.title}", "Couldn't refresh automatically: ${shown.title}"))
             }
             chosen = way
             // 刚配对成功时已经记成了无线调试，没读成就要改回来，免得后台和界面各用各的。
@@ -388,13 +393,13 @@ class Session(private val app: Application) : AndroidViewModel(app), Source {
 
     /** 用户点了以后马上离开的，等到要请求授权时就算了，不在后台弹出来。 */
     private fun stillHere() {
-        if (left) throw ReadFailure("还没有授权", "刚才离开了应用，请再点一次。")
+        if (left) throw ReadFailure(tr("还没有授权", "Not authorized yet"), tr("刚才离开了应用，请再点一次。", "You left the app just now. Please tap again."))
     }
 
     private suspend fun connect(ask: Boolean): Reader {
         if (chosen == null) {
             if (!shizukuRuns()) {
-                throw ReadFailure("还差一次授权", "普通应用读不到耗电统计。用手机自带的无线调试配对一次就行，不用电脑，也不用装别的应用。", "开始配对", Fix.Pair)
+                throw ReadFailure(tr("还差一次授权", "One-time access needed"), tr("普通应用读不到耗电统计。用手机自带的无线调试配对一次就行，不用电脑，也不用装别的应用。", "Ordinary apps can't read battery stats. Pairing once with the phone's built-in wireless debugging is all it takes. No computer or extra app needed."), tr("开始配对", "Start pairing"), Fix.Pair)
             }
             chosen = Way.Shizuku
         }
@@ -402,15 +407,15 @@ class Session(private val app: Application) : AndroidViewModel(app), Source {
             Way.Wireless -> connectWireless()
             Way.Shizuku -> callShizuku { connectShizuku(ask) }
             Way.Root -> {
-                busy = "正在请求 root 权限…"
+                busy = tr("正在请求 root 权限…", "Requesting root access…")
                 connectRoot(ask)
             }
         }
     }
 
     private suspend fun connectWireless(): Reader {
-        busy = "正在连接无线调试…"
-        val reader = wireless?.takeIf { !it.stopped } ?: WirelessReader(app, KeyStore(app).saved ?: throw ReadFailure("需要重新配对", "没有找到这部手机的配对记录。", "重新配对", Fix.Pair)) { left }
+        busy = tr("正在连接无线调试…", "Connecting to wireless debugging…")
+        val reader = wireless?.takeIf { !it.stopped } ?: WirelessReader(app, KeyStore(app).saved ?: throw ReadFailure(tr("需要重新配对", "Pairing needed again"), tr("没有找到这部手机的配对记录。", "No pairing record found for this phone."), tr("重新配对", "Pair again"), Fix.Pair)) { left }
         wireless = reader
         reader.connect()
         return reader
@@ -418,7 +423,7 @@ class Session(private val app: Application) : AndroidViewModel(app), Source {
 
     private suspend fun connectRoot(ask: Boolean): Reader {
         root?.let { if (it.alive) return it }
-        if (!ask && !rooted) throw ReadFailure("root 进程断开了", "点刷新会重新请求 root。")
+        if (!ask && !rooted) throw ReadFailure(tr("root 进程断开了", "Root process disconnected"), tr("点刷新会重新请求 root。", "Tap refresh to request root again."))
         stillHere()
         // 进程一建出来就要记下，否则这时关掉界面，就没人结束它了。
         return withContext(NonCancellable + Dispatchers.IO) {
@@ -430,16 +435,16 @@ class Session(private val app: Application) : AndroidViewModel(app), Source {
     }
 
     private suspend fun connectShizuku(ask: Boolean): Reader {
-        busy = "正在连接 Shizuku…"
+        busy = tr("正在连接 Shizuku…", "Connecting to Shizuku…")
         if (!shizukuRuns()) {
-            if (installed(ShizukuReader.MANAGER)) throw ReadFailure("Shizuku 未运行", "耗电透视通过 Shizuku 读取系统的耗电统计。请先在 Shizuku 中启动服务，再返回重试。")
-            throw ReadFailure("没有安装 Shizuku", "耗电透视通过 Shizuku 读取系统的耗电统计。请先安装并启动它，或者改用别的方式。")
+            if (installed(ShizukuReader.MANAGER)) throw ReadFailure(tr("Shizuku 未运行", "Shizuku isn't running"), tr("耗电透视通过 Shizuku 读取系统的耗电统计。请先在 Shizuku 中启动服务，再返回重试。", "Battery Lens reads the system's battery stats through Shizuku. Start the service in Shizuku, then come back and try again."))
+            throw ReadFailure(tr("没有安装 Shizuku", "Shizuku isn't installed"), tr("耗电透视通过 Shizuku 读取系统的耗电统计。请先安装并启动它，或者改用别的方式。", "Battery Lens reads the system's battery stats through Shizuku. Install and start it first, or use another method."))
         }
-        if (Shizuku.isPreV11()) throw ReadFailure("Shizuku 版本太旧", "请更新 Shizuku 至新版本后再试。")
+        if (Shizuku.isPreV11()) throw ReadFailure(tr("Shizuku 版本太旧", "Shizuku is too old"), tr("请更新 Shizuku 至新版本后再试。", "Update Shizuku to a newer version, then try again."))
         if (ShizukuReader.allowed) return shizuku
         if (ask && !Shizuku.shouldShowRequestPermissionRationale()) {
             stillHere()
-            busy = "等待 Shizuku 授权…"
+            busy = tr("等待 Shizuku 授权…", "Waiting for Shizuku permission…")
             val asked = CompletableDeferred<Boolean>().also { answer = it }
             Shizuku.requestPermission(1)
             // 授权页面意外关掉时不会有回音，不能一直等。
@@ -447,13 +452,13 @@ class Session(private val app: Application) : AndroidViewModel(app), Source {
             if (!Shizuku.pingBinder()) throw disconnected()
         }
         if (Shizuku.shouldShowRequestPermissionRationale()) {
-            throw ReadFailure("Shizuku 没有授权", "请在 Shizuku“已授权应用”中开启耗电透视后重试。")
+            throw ReadFailure(tr("Shizuku 没有授权", "Shizuku permission not granted"), tr("请在 Shizuku“已授权应用”中开启耗电透视后重试。", "Turn on Battery Lens under “Authorized apps” in Shizuku, then try again."))
         }
-        throw ReadFailure("需要 Shizuku 授权", "授权后即可读取系统的耗电统计。只执行固定的只读命令，不改动任何设置。", "去授权")
+        throw ReadFailure(tr("需要 Shizuku 授权", "Shizuku permission needed"), tr("授权后即可读取系统的耗电统计。只执行固定的只读命令，不改动任何设置。", "Once granted, the app can read the system's battery stats. It only runs fixed, read-only commands and changes no settings."), tr("去授权", "Grant"))
     }
 
     private suspend fun load(reader: Reader) {
-        busy = "正在读取耗电统计…"
+        busy = tr("正在读取耗电统计…", "Reading battery stats…")
         val extras = ui.extras
         // 记开始的时间：读完以后进程可能被冻住，过很久才轮到下一行。
         var at = 0L
@@ -461,7 +466,7 @@ class Session(private val app: Application) : AndroidViewModel(app), Source {
             at = System.currentTimeMillis()
             reader.read(Basics + extras.flatMap { it.queries.asList() })
         }.complete()
-        busy = "正在整理…"
+        busy = tr("正在整理…", "Processing…")
         val fresh = output.report(::labelOf)
         show(fresh, at, reader, extras.mapNotNull { extra -> prepare(extra, fresh, output)?.let { extra to it } })
         viewModelScope.launch(Dispatchers.IO) { Snapshots.save(app, Snapshot(at, output)) }
@@ -493,6 +498,7 @@ class Session(private val app: Application) : AndroidViewModel(app), Source {
         processLog = null
         kept = null
         reportReader = reader
+        reportEnglish = Lang.english
         report = fresh
         readAt = at
         problem = null
@@ -523,7 +529,7 @@ class Session(private val app: Application) : AndroidViewModel(app), Source {
             try {
                 // root 进程没了就报错，不能趁用户翻页时自己再去请求。
                 val output = reading.withLock { reader.read(extra.queries.asList()) }
-                val place = prepare(extra, current, output) ?: throw ReadFailure("没有读完整", "请刷新再试。")
+                val place = prepare(extra, current, output) ?: throw ReadFailure(tr("没有读完整", "Read incomplete"), tr("请刷新再试。", "Refresh and try again."))
                 if (report === current) {
                     place()
                     loaded += extra
@@ -571,7 +577,7 @@ class Session(private val app: Application) : AndroidViewModel(app), Source {
 
     override fun copy(text: String) {
         val clipboard = app.getSystemService(ClipboardManager::class.java)
-        runCatching { clipboard.setPrimaryClip(ClipData.newPlainText("耗电透视", text)) }.onFailure { toast("内容太长，复制失败") }
+        runCatching { clipboard.setPrimaryClip(ClipData.newPlainText(tr("耗电透视", "Battery Lens"), text)) }.onFailure { toast(tr("内容太长，复制失败", "Too long to copy")) }
     }
 
     /** 离开了应用就不弹。 */

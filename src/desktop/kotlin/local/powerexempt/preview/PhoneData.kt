@@ -3,6 +3,7 @@ package local.powerexempt.preview
 import androidx.compose.ui.graphics.ImageBitmap
 import java.io.File
 import local.powerexempt.data.Battery
+import local.powerexempt.data.Lang
 import local.powerexempt.data.Parser
 import local.powerexempt.data.Query
 import local.powerexempt.data.count
@@ -46,6 +47,7 @@ private fun lastBattery(history: File): Battery? {
 
 /** 打印真机数据解析出了什么，用来发现格式对不上的地方。用法：java … PhoneDataKt <输出目录> */
 fun main(args: Array<String>) {
+    Lang.pinned = false
     val data = PhoneData(File(args[0]))
     val report = data.report
     val system = report.system

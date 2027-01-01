@@ -2,7 +2,9 @@
 
 看清安卓手机的电耗在哪里：哪个应用在后台耗电、谁在熄屏时叫醒手机、哪些应用不受系统省电机制约束。界面按小米 HyperOS 4 的风格设计，直板机和折叠屏都能用。
 
-当前版本 2.4.3，支持 Android 13 及以上的 ARM64 手机。界面只有中文。
+当前版本 2.4.3，支持 Android 13 及以上的 ARM64 手机。界面有中文和英文，跟着系统语言走：系统语言是中文就显示中文，其他语言都显示英文。
+
+> **English:** Battery Lens (耗电透视) shows where your Android phone's battery goes: which apps drain it in the background, what wakes the phone while the screen is off, and which apps are exempt from the system's power-saving rules. The app is available in Chinese and English and follows your system language. It needs Android 13 or later on an ARM64 phone. The rest of this README is in Chinese.
 
 | 概览 | 应用 | 时间线 | 系统 |
 | --- | --- | --- | --- |
@@ -58,6 +60,8 @@ py tools/run.py unsigned
 | `release` | 在工程根目录生成签名的安装包，需要下面的签名文件 |
 | `all` | 与 `test` 相同，构建环节带签名 |
 
+预览和测试默认都是中文界面。想看英文排版，先设 `$env:PREVIEW_LANG='en'` 再跑 `preview`。
+
 Git Bash 装在别处时，用 `POWER_BASH` 指向它的 `bin/bash.exe`。内存较少时可以设 `$env:POWER_ROBO_JOBS='2'`，默认同时跑 5 组。
 
 ### 签名
@@ -86,6 +90,8 @@ New-Item -ItemType Directory signing
 | `tools` | 依赖下载、编译、打包、签名和测试脚本 |
 
 所有测试默认只用 `Sample.kt` 里编的数据，不连接手机。
+
+界面文字直接写在代码里：`tr("中文", "English")`，中文在前、英文在后，显示哪一句由 `data/Lang.kt` 按系统语言决定。加新文案时两种语言一起写。应用名在 `src/android/res/values`（英文）和 `values-zh`（中文）。
 
 ## 许可证
 

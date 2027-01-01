@@ -13,6 +13,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
 import local.powerexempt.app.MainActivity;
 import static org.junit.Assert.*;
@@ -45,7 +46,9 @@ public class ShrunkTest {
         assertEquals(List.of("dumpsys batterystats --history", "logcat -b events -d -v epoch", "dumpsys meminfo -c"), expected.subList(25, 28));
         ShadowChoreographer.setPaused(true);
         ShadowChoreographer.setFrameDelay(Duration.ofMillis(100));
-        RuntimeEnvironment.setQualifiers("w424dp-h622dp-port-notnight-mdpi");
+        // 下面对着中文界面找字；模拟环境默认是英文系统，界面会跟着变成英文。压缩后的包里改不了名字的只有系统语言。
+        RuntimeEnvironment.setQualifiers("zh-rCN-w424dp-h622dp-port-notnight-mdpi");
+        Locale.setDefault(Locale.SIMPLIFIED_CHINESE);
         controller = Robolectric.buildActivity(MainActivity.class).setup();
         activity = controller.get();
         pass(3);

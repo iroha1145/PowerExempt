@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import local.powerexempt.data.AppUsage
 import local.powerexempt.data.Report
 import local.powerexempt.data.mah
+import local.powerexempt.data.tr
 import top.yukonga.miuix.kmp.basic.Text
 
 private val SlotWidth = 46.dp
@@ -77,7 +78,7 @@ fun Voiceprint(report: Report, icons: Map<String, ImageBitmap>, ui: UiState, plo
                     .clickable(role = Role.Button) { if (selected) ui.open(Page.Detail(app.key)) else ui.focus = app.key }
                     .semantics(mergeDescendants = true) {
                         this.selected = selected
-                        contentDescription = "${app.label}，前台 ${mah(app.foregroundMah)} 毫安时，${app.otherLabel} ${mah(app.otherMah)} 毫安时，后台 ${mah(app.backgroundMah)} 毫安时"
+                        contentDescription = tr("${app.label}，前台 ${mah(app.foregroundMah)} 毫安时，${app.otherLabel} ${mah(app.otherMah)} 毫安时，后台 ${mah(app.backgroundMah)} 毫安时", "${app.label}, foreground ${mah(app.foregroundMah)} milliamp hours, ${app.otherLabel} ${mah(app.otherMah)} milliamp hours, background ${mah(app.backgroundMah)} milliamp hours")
                     }
                     .padding(vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -99,7 +100,7 @@ fun Voiceprint(report: Report, icons: Map<String, ImageBitmap>, ui: UiState, plo
             // 常规字号下和其他柱等宽。大字号或数字较多时，先为合计留出实际字宽和两边的空隙。
             Column(
                 Modifier.widthIn(min = slotWidth).clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button) { ui.select(Tab.Apps) }
-                    .semantics(mergeDescendants = true) { contentDescription = "其余 ${rest.size} 项，合计 $total 毫安时" }
+                    .semantics(mergeDescendants = true) { contentDescription = tr("其余 ${rest.size} 项，合计 $total 毫安时", "${rest.size} more, $total milliamp hours in total") }
                     .padding(horizontal = 6.dp).padding(top = 6.dp + scale * maxUp.toFloat(), bottom = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -130,9 +131,9 @@ fun FocusRow(report: Report, ui: UiState, modifier: Modifier = Modifier) {
         .clickable { ui.open(Page.Detail(app.key)) }.padding(horizontal = 10.dp, vertical = 9.dp), content = {
         Text(app.label, color = SceneInk.main, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Key("前台", app.foregroundMah, SceneInk.main)
+            Key(tr("前台", "Foreground"), app.foregroundMah, SceneInk.main)
             Key(app.otherLabel, app.otherMah, SceneInk.faint)
-            Key("后台", app.backgroundMah, SceneInk.background)
+            Key(tr("后台", "Background"), app.backgroundMah, SceneInk.background)
         }
         Chevron(tint = SceneInk.soft)
     }) { children, constraints ->

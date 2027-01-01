@@ -20,15 +20,17 @@ class LongWakelock(val span: Span, val uid: Int, val name: String)
 private const val LONG_WAKELOCK_MS = 60_000L
 
 /** 把处理器叫醒的硬件，按中断名归类。认不出的归到其他。 */
-enum class WakeSource(val label: String, private vararg val marks: String) {
-    Aborted("准备休眠时被打断", "abort"),
-    Wifi("Wi-Fi", "wf_wake", "wlan", "wifi", "hif tx", "rx worker"),
-    Bluetooth("蓝牙", "bt_", "bluetooth", "btif"),
-    Timer("定时器", "rtc", "alarmtimer", "timerfd"),
-    Sensor("传感器和指纹", "sh_data", "sensor", "ssc", "fp_irq", "fp_wakesrc"),
-    Modem("移动网络（基带）", "approuter", "cldma", "dpmaif", "ccci", "modem", "rmnet", "qmi", "ipcrtr"),
-    Display("屏幕", "dpu", "dsi", "disp"),
-    Other("其他硬件");
+enum class WakeSource(private val zh: String, private val en: String, private vararg val marks: String) {
+    Aborted("准备休眠时被打断", "Suspend aborted", "abort"),
+    Wifi("Wi-Fi", "Wi-Fi", "wf_wake", "wlan", "wifi", "hif tx", "rx worker"),
+    Bluetooth("蓝牙", "Bluetooth", "bt_", "bluetooth", "btif"),
+    Timer("定时器", "Timer", "rtc", "alarmtimer", "timerfd"),
+    Sensor("传感器和指纹", "Sensors & fingerprint", "sh_data", "sensor", "ssc", "fp_irq", "fp_wakesrc"),
+    Modem("移动网络（基带）", "Mobile network (modem)", "approuter", "cldma", "dpmaif", "ccci", "modem", "rmnet", "qmi", "ipcrtr"),
+    Display("屏幕", "Screen", "dpu", "dsi", "disp"),
+    Other("其他硬件", "Other hardware");
+
+    val label get() = tr(zh, en)
 
     companion object {
         fun of(name: String): WakeSource {

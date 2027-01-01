@@ -41,6 +41,7 @@ import local.powerexempt.data.clockIn
 import local.powerexempt.data.count
 import local.powerexempt.data.heats
 import local.powerexempt.data.mah
+import local.powerexempt.data.tr
 import local.powerexempt.data.warmths
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
@@ -58,19 +59,19 @@ private fun degrees(value: Float) = String.format(Locale.ROOT, "%.1f", value)
 /** 电池此刻的温度，下面是这段统计里的走势和其他读数。手机没给的读数不占位置。 */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun BatteryCard(battery: Battery, report: Report, source: Source, ui: UiState) = Section("电池温度") {
+internal fun BatteryCard(battery: Battery, report: Report, source: Source, ui: UiState) = Section(tr("电池温度", "Battery temperature")) {
     Needs(Extra.Timeline, report, source, ui)
     LaunchedEffect(source) { source.watchBattery() }
-    val spoken = listOf("当前电池温度 ${degrees(battery.celsius)} 摄氏度", battery.state, battery.trouble.orEmpty()).filter { it.isNotEmpty() }
+    val spoken = listOf(tr("当前电池温度 ${degrees(battery.celsius)} 摄氏度", "Battery temperature now ${degrees(battery.celsius)} degrees Celsius"), battery.state, battery.trouble.orEmpty()).filter { it.isNotEmpty() }
     // 大字号时右边的状态放不下就换行，不挤掉温度。
-    FlowRow(Modifier.fillMaxWidth().describe(spoken.joinToString("，")), horizontalArrangement = Arrangement.SpaceBetween) {
+    FlowRow(Modifier.fillMaxWidth().describe(spoken.joinToString(tr("，", ", "))), horizontalArrangement = Arrangement.SpaceBetween) {
         Row(Modifier.alignByBaseline().trimTop(TEMPERATURE_SIZE)) {
             Text(
                 degrees(battery.celsius), Modifier.alignByBaseline(), style = tabularStyle(), fontSize = TEMPERATURE_SIZE.sp, lineHeight = TEMPERATURE_SIZE.sp,
                 fontWeight = FontWeight.SemiBold, letterSpacing = (-1.2).sp, maxLines = 1,
             )
             Text(
-                "℃", Modifier.alignByBaseline().padding(start = 4.dp), color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                tr("℃", "°C"), Modifier.alignByBaseline().padding(start = 4.dp), color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 fontSize = 20.sp, fontWeight = FontWeight.Medium,
             )
         }
@@ -91,17 +92,17 @@ internal fun BatteryCard(battery: Battery, report: Report, source: Source, ui: U
         // 走势停在读历史的那一刻，之后更热或更凉了，不说清楚会像自相矛盾。
         val known = runs.flatMap { it.points }
         if (battery.celsius > known.maxOf { it.second } + 0.05f || battery.celsius < known.minOf { it.second } - 0.05f) {
-            Note("走势截至 ${clockIn(range.to, range)}，刷新后更新", Modifier.padding(top = 6.dp))
+            Note(tr("走势截至 ${clockIn(range.to, range)}，刷新后更新", "Trend as of ${clockIn(range.to, range)}. Refresh to update"), Modifier.padding(top = 6.dp))
         }
     } else if (timeline == null && source.awaits(Extra.Timeline)) {
         Box(Modifier.fillMaxWidth().height(PlotHeight), contentAlignment = Alignment.Center) { InfiniteProgressIndicator(size = 22.dp) }
     }
     val readings = listOfNotNull(
-        battery.volts?.let { Reading(String.format(Locale.ROOT, "%.2f", it), "V", "电压") },
-        battery.currentMa?.let { Reading(count(it), "mA", "电流") },
-        battery.cycles?.let { Reading(count(it), "次", "循环") },
-        battery.chargeMah?.let { Reading(mah(it), "mAh", "剩余电量") },
-        report.fullMah?.let { Reading(mah(it), "mAh", "满充容量") },
+        battery.volts?.let { Reading(String.format(Locale.ROOT, "%.2f", it), "V", tr("电压", "Voltage")) },
+        battery.currentMa?.let { Reading(count(it), "mA", tr("电流", "Current")) },
+        battery.cycles?.let { Reading(count(it), tr("次", ""), tr("循环", "Cycles")) },
+        battery.chargeMah?.let { Reading(mah(it), "mAh", tr("剩余电量", "Charge left")) },
+        report.fullMah?.let { Reading(mah(it), "mAh", tr("满充容量", "Full-charge capacity")) },
     )
     if (readings.isEmpty()) return@Section
     // 三个以内一行，再多分两行。
@@ -133,8 +134,8 @@ private fun TemperatureChart(runs: List<Warmth>, range: Span) = BoxWithConstrain
     val measurer = rememberTextMeasurer()
     val scale = MiuixTheme.textStyles.footnote2.copy(color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 11.sp, fontFeatureSettings = TabularFeature)
     val mark = scale.copy(fontWeight = FontWeight.SemiBold, color = MiuixTheme.colorScheme.onSurface)
-    val highest = measurer.measure("最高 ${degrees(top.high)}°", mark)
-    val lowest = measurer.measure("最低 ${degrees(bottom.low)}°", mark)
+    val highest = measurer.measure(tr("最高 ${degrees(top.high)}°", "High ${degrees(top.high)}°"), mark)
+    val lowest = measurer.measure(tr("最低 ${degrees(bottom.low)}°", "Low ${degrees(bottom.low)}°"), mark)
     val line = with(LocalDensity.current) { highest.size.height.toDp() }
     // 上下取整到 5 度，至少隔开 10 度，温度没怎么变时线不会显得大起大落。
     val floor = floor(bottom.low / 5) * 5
@@ -151,9 +152,9 @@ private fun TemperatureChart(runs: List<Warmth>, range: Span) = BoxWithConstrain
         val points = runs.flatMap { it.points }
         val hot = points.maxBy { it.second }
         val cold = points.minBy { it.second }
-        "电池温度走势，${clockIn(range.from, range)} 到 ${clockIn(range.to, range)}。" +
-            if (hot.second - cold.second < 1) "基本不变，约 ${degrees(hot.second)} 摄氏度" else {
-                "最高 ${degrees(hot.second)} 摄氏度，在 ${clockIn(hot.first, range)}；最低 ${degrees(cold.second)} 摄氏度，在 ${clockIn(cold.first, range)}"
+        tr("电池温度走势，${clockIn(range.from, range)} 到 ${clockIn(range.to, range)}。", "Battery temperature trend, ${clockIn(range.from, range)} to ${clockIn(range.to, range)}. ") +
+            if (hot.second - cold.second < 1) tr("基本不变，约 ${degrees(hot.second)} 摄氏度", "Roughly steady at about ${degrees(hot.second)} degrees Celsius") else {
+                tr("最高 ${degrees(hot.second)} 摄氏度，在 ${clockIn(hot.first, range)}；最低 ${degrees(cold.second)} 摄氏度，在 ${clockIn(cold.first, range)}", "High of ${degrees(hot.second)} degrees Celsius at ${clockIn(hot.first, range)}; low of ${degrees(cold.second)} degrees Celsius at ${clockIn(cold.first, range)}")
             }
     }
     Canvas(Modifier.fillMaxWidth().padding(start = start, end = PlotEnd).height(above + PlotHeight + below).describe(description)) {

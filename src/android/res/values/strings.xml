@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">耗电透视</string>
+    <!-- 系统语言不是中文时用这个名字；中文名在 values-zh。界面上的文字在代码里，见 data/Lang.kt。 -->
+    <string name="app_name">Battery Lens</string>
 </resources>

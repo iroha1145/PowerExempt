@@ -46,7 +46,9 @@ import local.powerexempt.data.duration
 import local.powerexempt.data.fineDuration
 import local.powerexempt.data.mah
 import local.powerexempt.data.percent
+import local.powerexempt.data.plural
 import local.powerexempt.data.shownAt
+import local.powerexempt.data.tr
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.squircle.squircleClip
@@ -67,11 +69,11 @@ fun TimelinePage(report: Report, source: Source, ui: UiState, part: Part) {
         if (ui.moment?.let { it in timeline.range } == false) ui.moment = null
     }
     SubPage(
-        ui, "timeline-$part", title = if (part.main) "时间线" else "", subtitle = if (part.main) sinceText(report) else "", largeTitle = part.main, bar = part.bar,
+        ui, "timeline-$part", title = if (part.main) tr("时间线", "Timeline") else "", subtitle = if (part.main) sinceText(report) else "", largeTitle = part.main, bar = part.bar,
         actions = { if (part.actions) TopActions(source, ui) },
     ) {
         if (timeline == null) {
-            if (part.main) item { Pending(source.awaits(Extra.Timeline), "未读到电池历史") }
+            if (part.main) item { Pending(source.awaits(Extra.Timeline), tr("未读到电池历史", "Couldn't read the battery history")) }
             return@SubPage
         }
         val span = ui.range ?: timeline.range
@@ -91,7 +93,7 @@ fun TimelinePage(report: Report, source: Source, ui: UiState, part: Part) {
 /** 统计从什么时候算起，知道那时的电量就写上。 */
 fun sinceText(report: Report): String {
     val level = report.startLevel
-    return "${clock(report.startedAt)} ${if (report.sinceUnplugged) "拔电起" else "起"}" + if (level == null) "" else " · 起始 $level%"
+    return tr("${clock(report.startedAt)} ${if (report.sinceUnplugged) "拔电起" else "起"}", "${if (report.sinceUnplugged) "Unplugged" else "Since"} ${clock(report.startedAt)}") + if (level == null) "" else tr(" · 起始 $level%", " · started at $level%")
 }
 
 /** 按需读取的数据还没到，或读不到。 */
@@ -100,7 +102,7 @@ fun Pending(loading: Boolean, missing: String) = Section(null) {
     if (loading) {
         Column(Modifier.fillMaxWidth().padding(vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             InfiniteProgressIndicator(size = 26.dp)
-            Note("读取中…")
+            Note(tr("读取中…", "Reading…"))
         }
     } else {
         Note(missing)
@@ -126,24 +128,24 @@ private fun CourseTitle(timeline: Timeline, span: Span, ui: UiState) = Row(verti
     val from = timeline.shownAt(span.from)
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
         Text(
-            if (from == null) "电量走势" else "电量 $from% → ${timeline.shownAt(span.to)}%",
+            if (from == null) tr("电量走势", "Battery level") else tr("电量 $from% → ${timeline.shownAt(span.to)}%", "Battery $from% → ${timeline.shownAt(span.to)}%"),
             style = tabularStyle(), fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold,
         )
         Text("${span.label()} · ${duration(span.ms)}", style = tabularStyle(), color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 13.sp, lineHeight = 18.sp)
     }
-    if (ui.range != null) Text("查看全程", Modifier.link { ui.selectRange(null) }, color = LocalAppColors.current.foreground, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+    if (ui.range != null) Text(tr("查看全程", "Show all"), Modifier.link { ui.selectRange(null) }, color = LocalAppColors.current.foreground, fontSize = 14.sp, fontWeight = FontWeight.Medium)
 }
 
 @Composable
 private fun Strips(timeline: Timeline, span: Span, ui: UiState) {
-    StripTitle("亮屏", duration(span.ms - timeline.offMs(span)))
+    StripTitle(tr("亮屏", "Screen on"), duration(span.ms - timeline.offMs(span)))
     Strip(timeline.range, ui.range, timeline.screen, LocalAppColors.current.foreground, 10.dp)
     Gap(10.dp)
-    StripTitle("熄屏时处理器醒着", duration(timeline.awakeOffMs(span)))
+    StripTitle(tr("熄屏时处理器醒着", "Processor awake with the screen off"), duration(timeline.awakeOffMs(span)))
     Density(timeline.range, ui.range, timeline.awakeOff, LocalAppColors.current.background, 40.dp)
     if (timeline.plugged.isNotEmpty()) {
         Gap(10.dp)
-        StripTitle("充电时段", duration(timeline.plugged.sumOf { it.overlap(span) }))
+        StripTitle(tr("充电时段", "Charging"), duration(timeline.plugged.sumOf { it.overlap(span) }))
         Strip(timeline.range, ui.range, timeline.plugged, LocalAppColors.current.components[1], 10.dp)
     }
     HourAxis(timeline.range)
@@ -152,9 +154,9 @@ private fun Strips(timeline: Timeline, span: Span, ui: UiState) {
 @Composable
 private fun CourseMetrics(timeline: Timeline, span: Span) = Metrics {
     val drained = timeline.discharge(span)
-    Metric(if (drained == null) "—" else mah(drained), "mAh", if (timeline.charged(span)) "放电（充过电）" else "放电")
-    Metric(percent(timeline.awakeOffMs(span).toDouble(), timeline.offMs(span).toDouble()).removeSuffix("%"), "%", "熄屏时醒着")
-    Metric(count(timeline.wakeCount(span)), "次", "醒来")
+    Metric(if (drained == null) "—" else mah(drained), "mAh", if (timeline.charged(span)) tr("放电（充过电）", "Discharged (charged in between)") else tr("放电", "Discharged"))
+    Metric(percent(timeline.awakeOffMs(span).toDouble(), timeline.offMs(span).toDouble()).removeSuffix("%"), "%", tr("熄屏时醒着", "Awake with screen off"))
+    Metric(count(timeline.wakeCount(span)), tr("次", "times"), tr("醒来", "Woke up"))
 }
 
 @Composable
@@ -237,7 +239,7 @@ internal fun HourAxis(range: Span) {
         while (at.toInstant().toEpochMilli() < range.to) {
             val time = at.toInstant().toEpochMilli()
             if (time >= range.from && marked(at)) {
-                val text = measurer.measure(if (hours > 36 && at.hour == 0 && at.minute == 0) "${at.dayOfMonth} 日" else clock(time), style)
+                val text = measurer.measure(if (hours > 36 && at.hour == 0 && at.minute == 0) tr("${at.dayOfMonth} 日", "${at.monthValue}/${at.dayOfMonth}") else clock(time), style)
                 val left = x(time, range) - text.size.width / 2f
                 if (left >= nextLeft && left + text.size.width <= size.width + PlotEnd.toPx()) {
                     drawText(text, topLeft = Offset(left, 0f))
@@ -251,8 +253,8 @@ internal fun HourAxis(range: Span) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun OffSpans(timeline: Timeline, ui: UiState) = Section("连续熄屏 10 分钟以上（${timeline.offSpans.size} 段）", padding = PaddingValues(top = CardPadding, bottom = 8.dp)) {
-    Note("点一段，只看这段时间", Modifier.padding(horizontal = CardPadding).padding(bottom = 4.dp))
+private fun OffSpans(timeline: Timeline, ui: UiState) = Section(tr("连续熄屏 10 分钟以上（${timeline.offSpans.size} 段）", "Screen off for 10+ minutes (${timeline.offSpans.size})"), padding = PaddingValues(top = CardPadding, bottom = 8.dp)) {
+    Note(tr("点一段，只看这段时间", "Tap a stretch to look at just that time"), Modifier.padding(horizontal = CardPadding).padding(bottom = 4.dp))
     val soft = MiuixTheme.colorScheme.onSurfaceVariantSummary
     for (span in timeline.offSpans.take(TOP)) {
         val selected = ui.range == span
@@ -267,14 +269,14 @@ private fun OffSpans(timeline: Timeline, ui: UiState) = Section("连续熄屏 10
                 Text(span.label(), style = tabularStyle(), fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium)
                 val awake = percent(timeline.awakeOffMs(span).toDouble(), span.ms.toDouble())
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    for (part in listOf(duration(span.ms), "· 醒着 $awake", "· 醒来 ${count(timeline.wakeCount(span))} 次")) {
+                    for (part in listOf(duration(span.ms), tr("· 醒着 $awake", "· awake $awake"), tr("· 醒来 ${count(timeline.wakeCount(span))} 次", "· ${count(timeline.wakeCount(span))} ${plural(timeline.wakeCount(span), "wakeup")}"))) {
                         Text(part, style = tabularStyle(), color = soft, fontSize = 13.sp, lineHeight = 18.sp)
                     }
                 }
             }
             val drained = timeline.discharge(span)
             when {
-                timeline.charged(span) -> Note("充过电")
+                timeline.charged(span) -> Note(tr("充过电", "Charged"))
                 drained != null -> ValueWithUnit(mah(drained), "mAh", 16, 11)
             }
         }
@@ -286,12 +288,12 @@ private fun List<Event>.within(span: Span) = filter { it.time in span }
 @Composable
 private fun Wakes(timeline: Timeline, span: Span) {
     val events = remember(timeline, span) { timeline.wakes.within(span) }
-    Section("硬件唤醒源（${count(events.size)} 次）") {
-        if (events.isEmpty()) return@Section Note("此期间无唤醒记录")
+    Section(tr("硬件唤醒源（${count(events.size)} 次）", "Hardware wakeup sources (${count(events.size)})")) {
+        if (events.isEmpty()) return@Section Note(tr("此期间无唤醒记录", "No wakeups recorded in this period"))
         val groups = events.groupBy { WakeSource.of(it.name) }.entries.sortedByDescending { it.value.size }
         for ((source, list) in groups) {
             val main = list.groupingBy { it.name }.eachCount().maxBy { it.value }.key
-            RankRow(source.label, "${count(list.size)} 次", list.size.toDouble() / events.size, about = main, aboutMono = true)
+            RankRow(source.label, tr("${count(list.size)} 次", "${count(list.size)}×"), list.size.toDouble() / events.size, about = main, aboutMono = true)
         }
     }
 }
@@ -299,8 +301,8 @@ private fun Wakes(timeline: Timeline, span: Span) {
 @Composable
 private fun AppWakes(timeline: Timeline, span: Span, report: Report, source: Source, ui: UiState) {
     val events = remember(timeline, span) { timeline.appWakes.within(span) }
-    Section("应用唤醒排行（${count(events.size)} 次）") {
-        if (events.isEmpty()) return@Section Note("此期间无唤醒记录")
+    Section(tr("应用唤醒排行（${count(events.size)} 次）", "Top apps by wakeups (${count(events.size)})")) {
+        if (events.isEmpty()) return@Section Note(tr("此期间无唤醒记录", "No wakeups recorded in this period"))
         val groups = events.groupBy { it.uid }.entries.sortedByDescending { it.value.size }
         val max = groups[0].value.size.toDouble()
         val shown = groups.take(TOP)
@@ -308,8 +310,8 @@ private fun AppWakes(timeline: Timeline, span: Span, report: Report, source: Sou
         for ((uid, list) in shown) {
             val main = list.groupingBy { it.name }.eachCount().maxBy { it.value }.key
             AppRankRow(
-                report, source, ui, uid, "${count(list.size)} 次", list.size / max,
-                about = main.ifEmpty { "网络数据唤醒" }, aboutMono = main.isNotEmpty(), reserveChevron = anyClickable,
+                report, source, ui, uid, tr("${count(list.size)} 次", "${count(list.size)}×"), list.size / max,
+                about = main.ifEmpty { tr("网络数据唤醒", "Woken by network data") }, aboutMono = main.isNotEmpty(), reserveChevron = anyClickable,
             )
         }
     }
@@ -320,17 +322,17 @@ internal fun screenReason(name: String): String {
     val component = name.substringBefore(':').uppercase()
     val reason = name.substringAfter(':').uppercase()
     return when {
-        "FINGERPRINT" in component || "FINGERPRINT" in reason -> "指纹"
-        "BIOMETRIC" in reason -> "指纹或人脸"
-        "FOLD" in reason || reason == "LID" -> "展开屏幕"
-        "PLUG" in reason -> "插拔充电器"
-        "DOUBLE_TAP" in reason -> "双击屏幕"
-        "TAP" in reason -> "轻触屏幕"
-        "GESTURE" in reason -> "手势"
-        "PICK" in reason || "LIFT" in reason || "MOTION" in reason -> "抬起手机"
-        "NOTIFICATION" in reason -> "通知"
+        "FINGERPRINT" in component || "FINGERPRINT" in reason -> tr("指纹", "Fingerprint")
+        "BIOMETRIC" in reason -> tr("指纹或人脸", "Fingerprint or face")
+        "FOLD" in reason || reason == "LID" -> tr("展开屏幕", "Unfolding")
+        "PLUG" in reason -> tr("插拔充电器", "Charger plugged or unplugged")
+        "DOUBLE_TAP" in reason -> tr("双击屏幕", "Double tap")
+        "TAP" in reason -> tr("轻触屏幕", "Tap")
+        "GESTURE" in reason -> tr("手势", "Gesture")
+        "PICK" in reason || "LIFT" in reason || "MOTION" in reason -> tr("抬起手机", "Lift to wake")
+        "NOTIFICATION" in reason -> tr("通知", "Notification")
         // 组件名 android.server.power 里也有 power，只能看原因。
-        "POWER" in reason -> "电源键"
+        "POWER" in reason -> tr("电源键", "Power button")
         else -> name
     }
 }
@@ -339,9 +341,9 @@ internal fun screenReason(name: String): String {
 private fun ScreenOns(timeline: Timeline, span: Span) {
     val events = remember(timeline, span) { timeline.screenOns.within(span) }
     if (events.isEmpty()) return
-    Section("亮屏原因（${count(events.size)} 次）") {
+    Section(tr("亮屏原因（${count(events.size)} 次）", "Screen-on reasons (${count(events.size)})")) {
         events.groupingBy { screenReason(it.name) }.eachCount().entries.sortedByDescending { it.value }.take(TOP).forEach { (name, times) ->
-            RankRow(name, "$times 次", times.toDouble() / events.size)
+            RankRow(name, tr("$times 次", "$times×"), times.toDouble() / events.size)
         }
     }
 }
@@ -350,7 +352,7 @@ private fun ScreenOns(timeline: Timeline, span: Span) {
 private fun LongWakelocks(timeline: Timeline, span: Span, report: Report) {
     val locks = timeline.wakelocks.filter { it.span.overlap(span) > 0 }
     if (locks.isEmpty()) return
-    Section("长时唤醒锁（>1 分钟）") {
+    Section(tr("长时唤醒锁（>1 分钟）", "Long wakelocks (over 1 min)")) {
         val max = locks[0].span.ms.toDouble()
         locks.take(TOP).forEach { RankRow(report.nameOf(it.uid), fineDuration(it.span.ms), it.span.ms / max, about = "${clock(it.span.from)} · ${wakelockName(it.name)}") }
     }

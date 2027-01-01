@@ -51,6 +51,7 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.MainScope
 import local.powerexempt.adb.Identity
+import local.powerexempt.data.Lang
 import local.powerexempt.data.Query
 import local.powerexempt.data.mah
 import local.powerexempt.data.percent
@@ -111,6 +112,8 @@ class AppTest {
 
     @Before
     fun prepare() {
+        // 这里的断言都对着中文界面写；模拟环境的系统语言是英文，得固定住。
+        Lang.pinned = false
         // 模拟环境画一帧要 0.15 秒，按每秒 10 帧走，免得动画把时间耗光。
         ShadowChoreographer.setPaused(true)
         ShadowChoreographer.setFrameDelay(Duration.ofMillis(100))

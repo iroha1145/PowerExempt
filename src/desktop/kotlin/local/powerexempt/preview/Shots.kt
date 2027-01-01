@@ -23,6 +23,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import local.powerexempt.data.Battery
+import local.powerexempt.data.Lang
 import local.powerexempt.data.Parser
 import local.powerexempt.data.ProcessLog
 import local.powerexempt.data.Query
@@ -32,6 +33,7 @@ import local.powerexempt.data.Tag
 import local.powerexempt.data.Timeline
 import local.powerexempt.data.parseProcesses
 import local.powerexempt.data.parseTimeline
+import local.powerexempt.data.tr
 import local.powerexempt.ui.App
 import local.powerexempt.ui.Accent
 import local.powerexempt.ui.AppTheme
@@ -70,8 +72,8 @@ private class SampleSource(
     override val way = Way.Wireless
     override val resident = true
     override val every = Every.Half
-    override val lastBackground = BackgroundRun(readAt!! - 240_000, if (problem == null) null else "后台服务不在")
-    override val busy = if (report == null) "正在读取耗电统计…" else null
+    override val lastBackground = BackgroundRun(readAt!! - 240_000, if (problem == null) null else tr("后台服务不在", "Background service isn't running"))
+    override val busy = if (report == null) tr("正在读取耗电统计…", "Reading battery stats…") else null
     override val loading = emptySet<Extra>()
     override fun refresh() = Unit
     override fun use(way: Way) = Unit
@@ -121,6 +123,8 @@ private fun font(path: String) = FontFamily(
 
 fun main(args: Array<String>) {
     val (fontPath, out) = args
+    // 截图默认是中文，不跟这台电脑的系统语言走。设环境变量 PREVIEW_LANG=en 就渲染英文界面，用来看英文排版。
+    Lang.pinned = System.getenv("PREVIEW_LANG") == "en"
     val only = args.drop(2)
     // 加上 -Dphone=<输出目录> 就改用手机上拉下来的数据，图里有隐私，只在本机看。
     val phone = System.getProperty("phone")?.let { PhoneData(File(it)) }
@@ -135,9 +139,9 @@ fun main(args: Array<String>) {
     val family = font(fontPath)
     val busiest = report.apps.filter { !it.unattributed && it.thirdParty }.maxBy { it.totalMah }
     fun app(pkg: String) = Page.Detail((report.apps.firstOrNull { pkg in it.packages && !it.unattributed } ?: busiest).key)
-    val stopped = Problem("Shizuku 未运行", "耗电透视通过 Shizuku 读取系统的耗电统计。请先在 Shizuku 中启动服务，再返回重试。", "重试", others = listOf(Way.Wireless, Way.Root))
-    val lost = Problem("没有找到无线调试", "请连上 Wi-Fi，在开发者选项里打开“无线调试”，再回到这里。重启手机或换 Wi-Fi 后，系统可能会关掉它。", "去打开", Fix.OpenDebugging, listOf(Way.Shizuku, Way.Root))
-    val first = Problem("还差一次授权", "普通应用读不到耗电统计。用手机自带的无线调试配对一次就行，不用电脑，也不用装别的应用。", "开始配对", Fix.Pair, listOf(Way.Shizuku, Way.Root))
+    val stopped = Problem(tr("Shizuku 未运行", "Shizuku isn't running"), tr("耗电透视通过 Shizuku 读取系统的耗电统计。请先在 Shizuku 中启动服务，再返回重试。", "Battery Lens reads the system's battery stats through Shizuku. Start the service in Shizuku, then come back and try again."), tr("重试", "Retry"), others = listOf(Way.Wireless, Way.Root))
+    val lost = Problem(tr("没有找到无线调试", "Wireless debugging not found"), tr("请连上 Wi-Fi，在开发者选项里打开“无线调试”，再回到这里。重启手机或换 Wi-Fi 后，系统可能会关掉它。", "Connect to Wi-Fi, turn on Wireless debugging in Developer options, then come back here. The system may turn it off after a restart or a change of Wi-Fi network."), tr("去打开", "Turn on"), Fix.OpenDebugging, listOf(Way.Shizuku, Way.Root))
+    val first = Problem(tr("还差一次授权", "One-time access needed"), tr("普通应用读不到耗电统计。用手机自带的无线调试配对一次就行，不用电脑，也不用装别的应用。", "Ordinary apps can't read battery stats. Pairing once with the phone's built-in wireless debugging is all it takes. No computer or extra app needed."), tr("开始配对", "Start pairing"), Fix.Pair, listOf(Way.Shizuku, Way.Root))
     val wechat = app("com.tencent.mm")
     val night = timeline?.offSpans?.firstOrNull()
     val noon = timeline?.range?.let { it.from + it.ms * 3 / 10 }

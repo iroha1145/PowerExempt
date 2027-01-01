@@ -49,6 +49,7 @@ import local.powerexempt.data.Report
 import local.powerexempt.data.Tag
 import local.powerexempt.data.TagGroup
 import local.powerexempt.data.componentName
+import local.powerexempt.data.tr
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -91,7 +92,7 @@ private fun Sheets(report: Report?, ui: UiState, backdrop: Backdrop) {
     val material = GlassMaterials.dialogGlass(isDark())
     val rim = barStroke()
     GlassBottomSheet(
-        onDismissRequest = { ui.filtering = false }, show = ui.filtering && report != null, backdrop = backdrop, modifier = place, title = "筛选",
+        onDismissRequest = { ui.filtering = false }, show = ui.filtering && report != null, backdrop = backdrop, modifier = place, title = tr("筛选", "Filter"),
         sheetMaxWidth = maxWidth, material = material, stroke = rim,
     ) { if (report != null) Filters(report, ui) }
 
@@ -119,13 +120,13 @@ private fun Filters(report: Report, ui: UiState) = Column(Modifier.navigationBar
     val hyperOs = report.system.hasSmartPower || report.system.hasFreezeData
     val scroll = rememberScrollState()
     Column(Modifier.weight(1f, fill = false).fadeBelow(scroll).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        FilterGroup("应用范围", null) {
-            Choice("三方应用", ui.thirdPartyOnly, report.apps.count { it.thirdParty }) { ui.thirdPartyOnly = !ui.thirdPartyOnly }
-            Choice("运行中", ui.runningOnly, report.apps.count { it.processes.isNotEmpty() }) { ui.runningOnly = !ui.runningOnly }
+        FilterGroup(tr("应用范围", "Apps"), null) {
+            Choice(tr("三方应用", "Third-party"), ui.thirdPartyOnly, report.apps.count { it.thirdParty }) { ui.thirdPartyOnly = !ui.thirdPartyOnly }
+            Choice(tr("运行中", "Running"), ui.runningOnly, report.apps.count { it.processes.isNotEmpty() }) { ui.runningOnly = !ui.runningOnly }
         }
         val components = report.system.components.entries.sortedByDescending { it.value }.map { it.key }
         if (components.any { name -> report.apps.any { (it.components[name] ?: 0.0) > 0 } }) {
-            FilterGroup("硬件分项", null) {
+            FilterGroup(tr("硬件分项", "Hardware"), null) {
                 for (name in components) {
                     val size = report.apps.count { (it.components[name] ?: 0.0) > 0 }
                     if (size > 0) Choice(componentName(name), ui.component == name, size) { ui.component = if (ui.component == name) null else name }
@@ -139,7 +140,7 @@ private fun Filters(report: Report, ui: UiState) = Column(Modifier.navigationBar
             if (!hyperOs && group in hyperOsOnly && counts.values.all { it == 0 } && tags.none { it in ui.tags }) continue
             val all = ui.tags.containsAll(tags)
             val toggleAll = { ui.tags = if (all) ui.tags - tags.toSet() else ui.tags + tags }
-            FilterGroup(tags[0].mechanism, if (tags.size > 1) (if (all) "全不选" else "全选") to toggleAll else null) {
+            FilterGroup(tags[0].mechanism, if (tags.size > 1) (if (all) tr("全不选", "Deselect all") else tr("全选", "Select all")) to toggleAll else null) {
                 for (tag in tags) {
                     Choice(tag.status, tag in ui.tags, counts.getValue(tag)) { ui.toggle(tag) }
                 }
@@ -148,13 +149,13 @@ private fun Filters(report: Report, ui: UiState) = Column(Modifier.navigationBar
     }
     Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         TextButton(
-            "清除", onClick = ui::clearFilters, enabled = ui.filterCount > 0, modifier = Modifier.weight(1f),
+            tr("清除", "Clear"), onClick = ui::clearFilters, enabled = ui.filterCount > 0, modifier = Modifier.weight(1f),
             colors = ButtonDefaults.textButtonColors(
                 color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.08f), disabledColor = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.04f),
             ),
         )
         TextButton(
-            "查看 ${ui.filter(report).size} 项", onClick = { ui.filtering = false }, colors = ButtonDefaults.textButtonColorsPrimary(),
+            tr("查看 ${ui.filter(report).size} 项", "Show ${ui.filter(report).size}"), onClick = { ui.filtering = false }, colors = ButtonDefaults.textButtonColorsPrimary(),
             modifier = Modifier.weight(1f),
         )
     }
@@ -201,13 +202,13 @@ private fun TagDetail(tag: Tag, report: Report?, ui: UiState) = Column(
             Note(tag.group.title)
         }
         Text(tag.about, Modifier.padding(top = 6.dp), fontSize = 15.sp, lineHeight = 22.sp)
-        Subhead("来源与终端命令")
+        Subhead(tr("来源与终端命令", "Source and shell commands"))
         MonoNote(tag.source)
     }
     if (report != null) {
         val size = report.apps.count { app -> app.hits.any { it.tag == tag } }
         TextButton(
-            "筛选此标签（$size 项）",
+            tr("筛选此标签（$size 项）", "Filter by this tag ($size)"),
             onClick = {
                 ui.clearFilters()
                 ui.tags = setOf(tag)
@@ -232,7 +233,7 @@ private fun Search(report: Report, source: Source, ui: UiState) {
     GlassSearchOverlay(
         expanded = ui.searching,
         onDismissRequest = { ui.searching = false },
-        label = "搜索名称、包名或 UID",
+        label = tr("搜索名称、包名或 UID", "Search name, package or UID"),
         style = glassStyle(), material = barMaterial(), stroke = barStroke(), shadow = controlShadow(),
         scrollOffset = { if (listState.firstVisibleItemIndex > 0) Float.MAX_VALUE else listState.firstVisibleItemScrollOffset.toFloat() },
     ) { query ->

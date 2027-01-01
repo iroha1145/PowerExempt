@@ -11,6 +11,7 @@ import kotlin.math.hypot
 import kotlin.math.pow
 import kotlin.math.sin
 import local.powerexempt.data.TagLevel
+import local.powerexempt.data.tr
 import top.yukonga.miuix.kmp.theme.darkColorScheme
 import top.yukonga.miuix.kmp.theme.lightColorScheme
 
@@ -19,12 +20,15 @@ import top.yukonga.miuix.kmp.theme.lightColorScheme
  * [turn] 是氛围色里柔光往旁边偏的色相。[light]、[dark] 是图形在明暗两种卡片上的明度。
  * 橙色专门表示后台耗电，所以没有橙色主题。
  */
-enum class Accent(val label: String, val hue: Float, val strength: Float, val turn: Float, val light: Float = 0.53f, val dark: Float = 0.70f) {
-    Ocean("海蓝", 260f, 1f, -42f),
-    Pine("松石", 187f, 0.62f, -30f, light = 0.515f),
-    Iris("鸢尾", 293f, 0.95f, 34f),
-    Berry("莓红", 4f, 0.95f, -34f),
-    Graphite("石墨", 262f, 0.12f, -20f, light = 0.40f, dark = 0.82f),
+enum class Accent(private val zh: String, private val en: String, val hue: Float, val strength: Float, val turn: Float, val light: Float = 0.53f, val dark: Float = 0.70f) {
+    Ocean("海蓝", "Ocean", 260f, 1f, -42f),
+    Pine("松石", "Turquoise", 187f, 0.62f, -30f, light = 0.515f),
+    Iris("鸢尾", "Iris", 293f, 0.95f, 34f),
+    Berry("莓红", "Berry", 4f, 0.95f, -34f),
+    Graphite("石墨", "Graphite", 262f, 0.12f, -20f, light = 0.40f, dark = 0.82f),
+    ;
+
+    val label get() = tr(zh, en)
 }
 
 /** 按感知明度、浓度和色相取色（OKLCH）。超出屏幕能显示的范围就降低浓度，明度和色相不变。 */

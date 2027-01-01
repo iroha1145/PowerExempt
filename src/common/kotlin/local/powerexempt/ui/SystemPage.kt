@@ -42,7 +42,9 @@ import local.powerexempt.data.exemptGroups
 import local.powerexempt.data.fineDuration
 import local.powerexempt.data.mah
 import local.powerexempt.data.percent
+import local.powerexempt.data.plural
 import local.powerexempt.data.spaced
+import local.powerexempt.data.tr
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -51,7 +53,7 @@ private const val TOP = 5
 /** 整机数据。双栏时左栏看状态耗电与硬件分布，右栏看唤醒与后台持锁。 */
 @Composable
 fun SystemPage(report: Report, source: Source, ui: UiState, part: Part) = SubPage(
-    ui, "system-$part", title = if (part.main) "系统" else "", subtitle = if (part.main) sinceText(report) else "", largeTitle = part.main, bar = part.bar,
+    ui, "system-$part", title = if (part.main) tr("系统", "System") else "", subtitle = if (part.main) sinceText(report) else "", largeTitle = part.main, bar = part.bar,
     actions = { if (part.actions) TopActions(source, ui) },
 ) {
     fun open(uid: Int) {
@@ -63,7 +65,7 @@ fun SystemPage(report: Report, source: Source, ui: UiState, part: Part) = SubPag
     val hasLevels = listOf(system.brightnessMs, system.signalMs, system.wifiSignalMs).any { it.sum() > 0 }
     if (part.main) {
         source.battery?.let { battery -> item("battery") { BatteryCard(battery, report, source, ui) } }
-        if (report.warnings.isNotEmpty()) item { Section("读取异常") { report.warnings.forEach { Note(it) } } }
+        if (report.warnings.isNotEmpty()) item { Section(tr("读取异常", "Read problems")) { report.warnings.forEach { Note(it) } } }
         item { StatesAndPower(report) }
         if (system.components.values.any { it >= 0.5 } || system.unallocated >= 0.5) item { Components(report, ui) }
         item { Exempt(report) }
@@ -87,7 +89,7 @@ private class Phase(val name: String, val ms: Long, val mah: Double, val color: 
 
 /** 状态时长与实测电流合并为一张卡片，消除连续两张卡重复列出相同三段休眠时长与均值。 */
 @Composable
-private fun StatesAndPower(report: Report) = Section("状态与耗电（${duration(report.batteryMs)}）") {
+private fun StatesAndPower(report: Report) = Section(tr("状态与耗电（${duration(report.batteryMs)}）", "States and drain (${duration(report.batteryMs)})")) {
     val colors = LocalAppColors.current
     val system = report.system
     val screenOnMs = (report.batteryMs - report.screenOffMs).coerceAtLeast(0)
@@ -95,18 +97,18 @@ private fun StatesAndPower(report: Report) = Section("状态与耗电（${durati
     val awakeOffMs = (report.screenOffMs - system.lightIdleMs - system.deepIdleMs).coerceAtLeast(0)
     val awakeOffMah = (system.screenOffMah - system.lightDozeMah - system.deepDozeMah).coerceAtLeast(0.0)
     val phases = listOf(
-        Phase("亮屏", screenOnMs, screenOnMah, colors.foreground),
-        Phase("熄屏未休眠", awakeOffMs, awakeOffMah, colors.background),
-        Phase("浅度休眠", system.lightIdleMs, system.lightDozeMah, colors.lightSleep),
-        Phase("深度休眠", system.deepIdleMs, system.deepDozeMah, colors.deepSleep),
+        Phase(tr("亮屏", "Screen on"), screenOnMs, screenOnMah, colors.foreground),
+        Phase(tr("熄屏未休眠", "Screen off, awake"), awakeOffMs, awakeOffMah, colors.background),
+        Phase(tr("浅度休眠", "Light Doze"), system.lightIdleMs, system.lightDozeMah, colors.lightSleep),
+        Phase(tr("深度休眠", "Deep Doze"), system.deepIdleMs, system.deepDozeMah, colors.deepSleep),
     )
     val hasMeasured = system.dischargeMah > 0 || system.screenOffMah > 0
     val hasOff = hasMeasured && (report.screenOffMs > 0 || system.screenOffMah > 0)
-    fun spoken(name: String, ms: Long, mah: Double) = "$name ${duration(ms)}，占 ${percent(ms.toDouble(), report.batteryMs.toDouble())}" +
-        (if (hasMeasured) "，放电 ${mah(mah)} 毫安时" else "") + averageMa(mah, ms).let { if (!hasMeasured || it == NONE) "" else "，平均 $it 毫安" }
+    fun spoken(name: String, ms: Long, mah: Double) = tr("$name ${duration(ms)}，占 ${percent(ms.toDouble(), report.batteryMs.toDouble())}", "$name ${duration(ms)}, ${percent(ms.toDouble(), report.batteryMs.toDouble())}") +
+        (if (hasMeasured) tr("，放电 ${mah(mah)} 毫安时", ", discharged ${mah(mah)} milliamp hours") else "") + averageMa(mah, ms).let { if (!hasMeasured || it == NONE) "" else tr("，平均 $it 毫安", ", averaging $it milliamps") }
     val description = phases.map { spoken(it.name, it.ms, it.mah) } +
-        if (hasOff) listOf(spoken("熄屏合计", report.screenOffMs, system.screenOffMah)) else emptyList()
-    Column(Modifier.describe(description.joinToString("；"))) {
+        if (hasOff) listOf(spoken(tr("熄屏合计", "Screen off total"), report.screenOffMs, system.screenOffMah)) else emptyList()
+    Column(Modifier.describe(description.joinToString(tr("；", "; ")))) {
         SegmentBar(phases.map { it.ms.toDouble() to it.color }, Modifier.padding(bottom = 10.dp), height = 20.dp, radius = 7.dp)
         for (phase in phases) {
             StatePhaseRow(
@@ -117,7 +119,7 @@ private fun StatesAndPower(report: Report) = Section("状态与耗电（${durati
         if (hasOff) {
             Hairline(Modifier.padding(vertical = 4.dp))
             StatePhaseRow(
-                "熄屏合计", percent(report.screenOffMs.toDouble(), report.batteryMs.toDouble()), duration(report.screenOffMs),
+                tr("熄屏合计", "Screen off total"), percent(report.screenOffMs.toDouble(), report.batteryMs.toDouble()), duration(report.screenOffMs),
                 mah(system.screenOffMah), averageMa(system.screenOffMah, report.screenOffMs), bold = true,
             )
         }
@@ -125,12 +127,12 @@ private fun StatesAndPower(report: Report) = Section("状态与耗电（${durati
     val hasExtras = system.deepIdleCount > 0 || system.screenDozeMah > 0 || system.powerSaveMs > 0 || system.dischargePercent > 0
     if (hasExtras) {
         Hairline(Modifier.padding(vertical = 4.dp))
-        if (system.deepIdleCount > 0) ValueRow("深睡次数", "${count(system.deepIdleCount)} 次")
-        if (system.screenDozeMah > 0) ValueRow("熄屏显示", "${mah(system.screenDozeMah)} mAh")
+        if (system.deepIdleCount > 0) ValueRow(tr("深睡次数", "Deep Doze sessions"), tr("${count(system.deepIdleCount)} 次", "${count(system.deepIdleCount)}"))
+        if (system.screenDozeMah > 0) ValueRow(tr("熄屏显示", "Always-on display"), "${mah(system.screenDozeMah)} mAh")
         if (system.powerSaveMs > 0) {
-            ValueRow("省电模式", duration(system.powerSaveMs), detail = "占 ${percent(system.powerSaveMs.toDouble(), report.batteryMs.toDouble())}")
+            ValueRow(tr("省电模式", "Battery Saver"), duration(system.powerSaveMs), detail = tr("占 ${percent(system.powerSaveMs.toDouble(), report.batteryMs.toDouble())}", "${percent(system.powerSaveMs.toDouble(), report.batteryMs.toDouble())} of the time"))
         }
-        if (system.dischargePercent > 0) ValueRow("状态栏累计下降", "${system.dischargePercent}%")
+        if (system.dischargePercent > 0) ValueRow(tr("状态栏累计下降", "Total status-bar drop"), "${system.dischargePercent}%")
     }
 }
 
@@ -152,7 +154,7 @@ private fun StatePhaseRow(
                 Text(time, style = tabularStyle(), color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 if (!narrow) Text(share, Modifier.widthIn(min = 40.dp), style = tabularStyle(), color = soft, fontSize = 12.5.sp, textAlign = TextAlign.End, maxLines = 1)
             }
-            val second = listOfNotNull(if (narrow) share else null, drained?.let { "放电 $it mAh" }, if (drained != null && average != NONE) "均值 $average mA" else null)
+            val second = listOfNotNull(if (narrow) share else null, drained?.let { tr("放电 $it mAh", "Discharged $it mAh") }, if (drained != null && average != NONE) tr("均值 $average mA", "Avg $average mA") else null)
             // 一项一个 Text，放不下时整项换行，不把一个数拆成两行。
             FlowRow(Modifier.padding(start = 16.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 second.forEachIndexed { i, part ->
@@ -165,35 +167,35 @@ private fun StatePhaseRow(
 
 /** 不同豁免等级的应用后台各用掉多少。 */
 @Composable
-private fun Exempt(report: Report) = Section("豁免与后台耗电") {
+private fun Exempt(report: Report) = Section(tr("豁免与后台耗电", "Exemptions and background drain")) {
     val groups = remember(report) { exemptGroups(report) }
     val max = groups.maxOf { it.backgroundMah }.coerceAtLeast(1.0)
     for (group in groups) {
         val name = when (group.level) {
-            TagLevel.Strong -> "强豁免"
-            TagLevel.Partial -> "一般豁免"
-            else -> "无豁免"
+            TagLevel.Strong -> tr("强豁免", "Strong exemption")
+            TagLevel.Partial -> tr("一般豁免", "Partial exemption")
+            else -> tr("无豁免", "No exemption")
         }
         RankRow(
-            name, "后台 ${mah(group.backgroundMah)} mAh", group.backgroundMah / max,
-            LocalAppColors.current.background, detail = "${group.apps} 项", detailWidth = 38.dp,
+            name, tr("后台 ${mah(group.backgroundMah)} mAh", "Background ${mah(group.backgroundMah)} mAh"), group.backgroundMah / max,
+            LocalAppColors.current.background, detail = tr("${group.apps} 项", "${group.apps} ${plural(group.apps, "app")}"), detailWidth = 38.dp,
         )
     }
-    Note("不含未归属到包的部分" + if (report.system.bluetoothShared) "，已扣掉系统均摊的蓝牙" else "")
+    Note(tr("不含未归属到包的部分", "Excludes unattributed drain") + if (report.system.bluetoothShared) tr("，已扣掉系统均摊的蓝牙", ", and leaves out Bluetooth drain that the system split evenly") else "")
 }
 
 /** 亮度和信号各分五档，用同一种颜色由浅到深表示由低到高。 */
 @Composable
-private fun Levels(report: Report) = Section("亮度与信号分布") {
+private fun Levels(report: Report) = Section(tr("亮度与信号分布", "Brightness and signal levels")) {
     val system = report.system
-    LevelBar("屏幕亮度", system.brightnessMs, listOf("极暗", "较暗", "中等", "较亮", "极亮"))
+    LevelBar(tr("屏幕亮度", "Screen brightness"), system.brightnessMs, listOf(tr("极暗", "Dark"), tr("较暗", "Dim"), tr("中等", "Medium"), tr("较亮", "Light"), tr("极亮", "Bright")))
     if (system.signalMs.sum() > 0) {
         if (system.brightnessMs.sum() > 0) Gap(16.dp)
-        LevelBar("移动信号", system.signalMs, listOf("无信号", "弱", "中等", "良好", "极好"))
+        LevelBar(tr("移动信号", "Mobile signal"), system.signalMs, listOf(tr("无信号", "None"), tr("弱", "Weak"), tr("中等", "Fair"), tr("良好", "Good"), tr("极好", "Great")))
     }
     if (system.wifiSignalMs.sum() > 0) {
         if (system.brightnessMs.sum() + system.signalMs.sum() > 0) Gap(16.dp)
-        LevelBar("Wi-Fi 信号", system.wifiSignalMs, listOf("极弱", "弱", "中等", "良好", "极好"))
+        LevelBar(tr("Wi-Fi 信号", "Wi-Fi signal"), system.wifiSignalMs, listOf(tr("极弱", "Faint"), tr("弱", "Weak"), tr("中等", "Fair"), tr("良好", "Good"), tr("极好", "Great")))
     }
 }
 
@@ -203,7 +205,7 @@ private fun LevelBar(title: String, times: List<Long>, names: List<String>) {
     val total = times.sum().toDouble()
     if (total <= 0) return
     Text(title, Modifier.padding(bottom = 7.dp), fontSize = 14.sp, fontWeight = FontWeight.Medium)
-    Column(Modifier.describe("$title，" + times.indices.joinToString("，") { "${names[it]} ${percent(times[it].toDouble(), total)}" }), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.describe(tr("$title，", "$title, ") + times.indices.joinToString(tr("，", ", ")) { "${names[it]} ${percent(times[it].toDouble(), total)}" }), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SegmentBar(times.mapIndexed { i, ms -> ms.toDouble() to steps[i] }, height = 16.dp, radius = 5.dp)
         Row {
             times.forEachIndexed { i, ms ->
@@ -228,18 +230,18 @@ private fun AppWakeAndLock(report: Report, source: Source, ui: UiState, hasLocks
         else -> ui.systemRank.coerceIn(0, 1)
     }
     val title = when {
-        hasLocks && hasNetWakes -> "后台持锁与网络唤醒"
-        hasLocks -> "后台唤醒锁排行"
-        else -> "网络唤醒排行"
+        hasLocks && hasNetWakes -> tr("后台持锁与网络唤醒", "Background wakelocks and network wakeups")
+        hasLocks -> tr("后台唤醒锁排行", "Top background wakelocks")
+        else -> tr("网络唤醒排行", "Top network wakeups")
     }
     Section(title) {
         if (hasLocks && hasNetWakes) {
-            InlineSwitch(listOf("后台唤醒锁", "网络唤醒"), mode) { ui.systemRank = it }
+            InlineSwitch(listOf(tr("后台唤醒锁", "Background wakelocks"), tr("网络唤醒", "Network wakeups")), mode) { ui.systemRank = it }
             Gap(8.dp)
         }
         val stats = report.uidStats.entries
         val of: (UidStats) -> Double = if (mode == 0) ({ it.wakelockBgMs.toDouble() }) else ({ it.traffic.wakeups.toDouble() })
-        val text: (UidStats) -> String = if (mode == 0) ({ fineDuration(it.wakelockBgMs) }) else ({ "${count(it.traffic.wakeups)} 次" })
+        val text: (UidStats) -> String = if (mode == 0) ({ fineDuration(it.wakelockBgMs) }) else ({ tr("${count(it.traffic.wakeups)} 次", "${count(it.traffic.wakeups)}×") })
         val top = stats.filter { of(it.value) > 0 }.sortedByDescending { of(it.value) }.take(TOP)
         val anyClickable = top.any { (uid, _) -> report.apps.any { it.uid == uid } }
         top.forEach { (uid, one) -> AppRankRow(report, source, ui, uid, text(one), of(one) / of(top[0].value), reserveChevron = anyClickable) }
@@ -274,21 +276,21 @@ private fun InlineSwitch(options: List<String>, selected: Int, onSelect: (Int) -
 }
 
 @Composable
-private fun Network(report: Report) = Section("全机流量") {
+private fun Network(report: Report) = Section(tr("全机流量", "Device-wide traffic")) {
     val traffic = report.system.traffic
-    ValueRow("移动数据", bytes(traffic.mobileBytes))
+    ValueRow(tr("移动数据", "Mobile data"), bytes(traffic.mobileBytes))
     ValueRow("Wi-Fi", bytes(traffic.wifiBytes))
-    if (traffic.radioMs > 0) ValueRow("移动射频活跃", duration(traffic.radioMs), detail = "${count(traffic.radioCount)} 次")
+    if (traffic.radioMs > 0) ValueRow(tr("移动射频活跃", "Mobile radio active"), duration(traffic.radioMs), detail = tr("${count(traffic.radioCount)} 次", "${count(traffic.radioCount)}×"))
     val wakeups = report.uidStats.values.map { it.traffic }
     val mobile = wakeups.sumOf { it.mobileWakeups }
     val wifi = wakeups.sumOf { it.wifiWakeups }
-    ValueRow("网络唤醒", "${count(mobile + wifi)} 次", detail = "移动 ${count(mobile)} · Wi-Fi ${count(wifi)}")
+    ValueRow(tr("网络唤醒", "Network wakeups"), tr("${count(mobile + wifi)} 次", "${count(mobile + wifi)}"), detail = tr("移动 ${count(mobile)} · Wi-Fi ${count(wifi)}", "Mobile ${count(mobile)} · Wi-Fi ${count(wifi)}"))
 }
 
 @Composable
 private fun WakeReasons(report: Report) {
     val reasons = report.system.wakeReasons
-    Section("内核唤醒源（${count(reasons.sumOf { it.count })} 次）") {
+    Section(tr("内核唤醒源（${count(reasons.sumOf { it.count })} 次）", "Kernel wakeup sources (${count(reasons.sumOf { it.count })})")) {
         val groups = reasons.groupBy { WakeSource.of(it.name) }.entries.sortedByDescending { group -> group.value.sumOf { it.count } }
         val max = groups[0].value.sumOf { it.count }.coerceAtLeast(1).toDouble()
         val anyTime = groups.any { (_, list) -> list.sumOf { it.timeMs } > 0 }
@@ -296,7 +298,7 @@ private fun WakeReasons(report: Report) {
             val times = list.sumOf { it.count }
             val ms = list.sumOf { it.timeMs }
             RankRow(
-                source.label, "${count(times)} 次", times / max,
+                source.label, tr("${count(times)} 次", "${count(times)}×"), times / max,
                 detail = if (!anyTime) null else if (ms > 0) fineDuration(ms) else NONE,
                 detailWidth = if (anyTime) 62.dp else Dp.Unspecified,
                 about = list[0].name, aboutMono = true,
@@ -306,27 +308,27 @@ private fun WakeReasons(report: Report) {
 }
 
 @Composable
-private fun Wakelocks(report: Report) = Section("内核唤醒锁") {
+private fun Wakelocks(report: Report) = Section(tr("内核唤醒锁", "Kernel wakelocks")) {
     val locks = report.system.kernelWakelocks
     val max = locks[0].timeMs.coerceAtLeast(1).toDouble()
     // 别处看不到内核唤醒锁，多列几条。
     locks.take(8).forEach {
         RankRow(
-            it.name, fineDuration(it.timeMs), it.timeMs / max, detail = "${count(it.count)} 次", detailWidth = 58.dp, mono = true,
-            about = if (it.name == "PowerManagerService.WakeLocks") "应用层唤醒锁合计" else null,
+            it.name, fineDuration(it.timeMs), it.timeMs / max, detail = tr("${count(it.count)} 次", "${count(it.count)}×"), detailWidth = 58.dp, mono = true,
+            about = if (it.name == "PowerManagerService.WakeLocks") tr("应用层唤醒锁合计", "All app-level wakelocks combined") else null,
         )
     }
 }
 
 @Composable
-private fun Components(report: Report, ui: UiState) = Section("硬件分项（系统估算）") {
+private fun Components(report: Report, ui: UiState) = Section(tr("硬件分项（系统估算）", "By hardware (system estimate)")) {
     val system = report.system
     val shown = system.components.entries.filter { it.value >= 0.5 }.sortedByDescending { it.value }
     val anyClickable = shown.any { (name, _) -> report.apps.any { (it.components[name] ?: 0.0) > 0 } }
     shown.forEach { (name, value) ->
         val used = report.apps.any { (it.components[name] ?: 0.0) > 0 }
         val estimated = name == "cpu" && system.cpuEstimated
-        val title = componentName(name) + if (estimated) " · 估算" else ""
+        val title = componentName(name) + if (estimated) tr(" · 估算", " · estimated") else ""
         val prefix = if (estimated) "≈" else ""
         RankRow(
             title, "$prefix${mah(value)} mAh", value / report.drainMah,
@@ -335,12 +337,12 @@ private fun Components(report: Report, ui: UiState) = Section("硬件分项（�
         )
     }
     if (system.unallocated >= 0.5) {
-        val missing = system.missingComponents.joinToString("、") { componentName(it) }
+        val missing = system.missingComponents.joinToString(tr("、", ", ")) { componentName(it) }
         RankRow(
-            "未分项", "${mah(system.unallocated)} mAh", system.unallocated / report.drainMah,
+            tr("未分项", "Unaccounted"), "${mah(system.unallocated)} mAh", system.unallocated / report.drainMah,
             LocalAppColors.current.neutral,
             detail = percent(system.unallocated, report.drainMah), detailWidth = 40.dp,
-            about = missing.takeIf { it.isNotEmpty() }?.let { spaced("系统没有单独列出$it") },
+            about = missing.takeIf { it.isNotEmpty() }?.let { spaced(tr("系统没有单独列出$it", "The system doesn't list $it separately")) },
             reserveChevron = anyClickable,
         )
     }
@@ -349,23 +351,23 @@ private fun Components(report: Report, ui: UiState) = Section("硬件分项（�
 @Composable
 private fun Freezes(report: Report, open: (Int) -> Unit) {
     val system = report.system
-    val range = if (system.freezeLogFrom.isEmpty()) "" else "（${system.freezeLogFrom} – ${system.freezeLogTo}）"
-    Section("冻结与解冻$range") {
-        system.frozenNow?.let { ValueRow("当前冻结进程", "$it 个") }
+    val range = if (system.freezeLogFrom.isEmpty()) "" else tr("（${system.freezeLogFrom} – ${system.freezeLogTo}）", " (${system.freezeLogFrom} – ${system.freezeLogTo})")
+    Section(tr("冻结与解冻$range", "Freezing and unfreezing$range")) {
+        system.frozenNow?.let { ValueRow(tr("当前冻结进程", "Processes frozen now"), tr("$it 个", "$it")) }
         val total = system.thawReasons.values.sum()
-        if (total > 0) Subhead("解冻原因", first = system.frozenNow == null)
+        if (total > 0) Subhead(tr("解冻原因", "Unfreeze reasons"), first = system.frozenNow == null)
         system.thawReasons.entries.sortedByDescending { it.value }.take(TOP).forEach {
-            RankRow(it.key, "${count(it.value)} 次", it.value.toDouble() / total)
+            RankRow(it.key, tr("${count(it.value)} 次", "${count(it.value)}×"), it.value.toDouble() / total)
         }
         val thawed = report.uidStats.entries.filter { it.value.thawed > 0 }.sortedByDescending { it.value.thawed }.take(TOP)
         if (thawed.isEmpty()) return@Section
-        Subhead("解冻排行")
+        Subhead(tr("解冻排行", "Most unfrozen"))
         val max = thawed[0].value.thawed.toDouble()
         val anyClickable = thawed.any { (uid, _) -> report.apps.any { it.uid == uid } }
         thawed.forEach { (uid, stats) ->
             val canOpen = report.apps.any { it.uid == uid }
             RankRow(
-                report.nameOf(uid), "${count(stats.thawed)} 次", stats.thawed / max,
+                report.nameOf(uid), tr("${count(stats.thawed)} 次", "${count(stats.thawed)}×"), stats.thawed / max,
                 reserveChevron = anyClickable, onClick = if (canOpen) ({ open(uid) }) else null,
             )
         }
@@ -373,24 +375,24 @@ private fun Freezes(report: Report, open: (Int) -> Unit) {
 }
 
 @Composable
-private fun Bluetooth(report: Report, open: (Int) -> Unit) = Section("蓝牙") {
+private fun Bluetooth(report: Report, open: (Int) -> Unit) = Section(tr("蓝牙", "Bluetooth")) {
     val system = report.system
     val btMah = system.components["bluetooth"] ?: 0.0
     Note(
-        "总计 ${mah(btMah)} mAh" + if (system.bluetoothShared) {
-            " · 系统均摊到 ${system.bluetoothSharedCount} 项（各 ${mah(system.bluetoothSharedMah)} mAh），不代表实际用量"
+        tr("总计 ${mah(btMah)} mAh", "Total ${mah(btMah)} mAh") + if (system.bluetoothShared) {
+            tr(" · 系统均摊到 ${system.bluetoothSharedCount} 项（各 ${mah(system.bluetoothSharedMah)} mAh），不代表实际用量", " · the system split it evenly across ${system.bluetoothSharedCount} apps (${mah(system.bluetoothSharedMah)} mAh each), so it doesn't reflect real use")
         } else {
             ""
         },
     )
     val scans = report.uidStats.entries.filter { it.value.scanMs > 0 || it.value.proxyScans.isNotEmpty() }.sortedByDescending { it.value.scanMs }
     if (scans.isEmpty()) return@Section
-    Subhead("扫描时长")
+    Subhead(tr("扫描时长", "Scan time"))
     val max = scans[0].value.scanMs.coerceAtLeast(1).toDouble()
     val shown = scans.take(TOP)
     val anyClickable = shown.any { (uid, _) -> report.apps.any { it.uid == uid } }
     shown.forEach { (uid, stats) ->
-        val detail = "后台 ${fineDuration(stats.scanBgMs)}" + if (stats.proxyScans.isEmpty()) "" else " · 代扫 ${stats.proxyScans.size} 次"
+        val detail = tr("后台 ${fineDuration(stats.scanBgMs)}", "Background ${fineDuration(stats.scanBgMs)}") + if (stats.proxyScans.isEmpty()) "" else tr(" · 代扫 ${stats.proxyScans.size} 次", " · proxied ${stats.proxyScans.size}×")
         val canOpen = report.apps.any { it.uid == uid }
         RankRow(
             report.nameOf(uid), fineDuration(stats.scanMs), stats.scanMs / max, detail = detail,
@@ -400,13 +402,13 @@ private fun Bluetooth(report: Report, open: (Int) -> Unit) = Section("蓝牙") {
 }
 
 @Composable
-private fun MiPush(apps: List<AppUsage>, integrated: Int, open: (AppUsage) -> Unit) = Section("小米推送") {
-    Note("装有推送组件 $integrated 项 · 已建渠道 ${apps.size} 项")
+private fun MiPush(apps: List<AppUsage>, integrated: Int, open: (AppUsage) -> Unit) = Section(tr("小米推送", "Mi Push")) {
+    Note(tr("装有推送组件 $integrated 项 · 已建渠道 ${apps.size} 项", "Push component in $integrated ${plural(integrated, "app")} · channels created by ${apps.size}"))
     Gap(4.dp)
     for (app in apps) {
         val size = app.pushChannels.size
         val off = app.pushChannels.count { it.importance == 0 }
-        val detail = listOfNotNull(if (off > 0) "$off 个已关" else null, if (app.notificationsOff) "通知全关" else null).joinToString(" · ").ifEmpty { null }
-        RankRow(app.label, "$size 个渠道", (size - off).toDouble() / size, detail = detail) { open(app) }
+        val detail = listOfNotNull(if (off > 0) tr("$off 个已关", "$off off") else null, if (app.notificationsOff) tr("通知全关", "All notifications off") else null).joinToString(" · ").ifEmpty { null }
+        RankRow(app.label, tr("$size 个渠道", "$size ${plural(size, "channel")}"), (size - off).toDouble() / size, detail = detail) { open(app) }
     }
 }

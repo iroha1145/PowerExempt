@@ -128,8 +128,10 @@ class SystemStats {
     val idleSettings = linkedMapOf<String, Long>()
 }
 
-enum class RunState(val label: String) {
-    Stopped("未运行"), Foreground("前台"), ForegroundService("前台服务"), Frozen("已冻结"), Background("后台运行"), Cached("缓存"),
+enum class RunState(private val zh: String, private val en: String) {
+    Stopped("未运行", "Not running"), Foreground("前台", "Foreground"), ForegroundService("前台服务", "Foreground service"), Frozen("已冻结", "Frozen"), Background("后台运行", "Background"), Cached("缓存", "Cached");
+
+    val label get() = tr(zh, en)
 }
 
 /** 列表里的一项：一个 UID，或共用 UID 时的一个包。 */
@@ -186,11 +188,11 @@ class AppUsage(val uid: Int, val stats: UidStats) {
         get() {
             val screen = components["screen"] ?: 0.0
             return when {
-                otherMah <= 0 -> "屏幕"
-                otherMah - screen - screenOnCpuMah > totalMah * 0.01 -> if (screen > 0) "屏幕等" else "未拆分"
-                screenOnCpuMah > 0 -> "亮屏"
-                screen > 0 -> "屏幕"
-                else -> "未拆分"
+                otherMah <= 0 -> tr("屏幕", "Screen")
+                otherMah - screen - screenOnCpuMah > totalMah * 0.01 -> if (screen > 0) tr("屏幕等", "Screen etc.") else tr("未拆分", "Not split")
+                screenOnCpuMah > 0 -> tr("亮屏", "Screen on")
+                screen > 0 -> tr("屏幕", "Screen")
+                else -> tr("未拆分", "Not split")
             }
         }
 

@@ -40,6 +40,7 @@ import local.powerexempt.data.Timeline
 import local.powerexempt.data.Stretch
 import local.powerexempt.data.clock
 import local.powerexempt.data.duration
+import local.powerexempt.data.tr
 import local.powerexempt.data.windows
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -77,7 +78,7 @@ fun LevelChart(timeline: Timeline, ui: UiState, axis: @Composable () -> Unit) = 
     val label = scale.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MiuixTheme.colorScheme.onSurface)
     val last = if (annotate) measurer.measure("${windows.last().to}%", label) else null
     val lastBox = last?.let { marks.endBox(it.size.toSize()) }
-    val fastest = steepest?.let { measurer.measure("掉得最快", label) }
+    val fastest = steepest?.let { measurer.measure(tr("掉得最快", "Fastest drop"), label) }
     val spot = if (steepest != null && fastest != null) marks.spotFor(steepest, fastest.size.toSize(), lastBox) else null
     val tipBelow = width < 250.dp || density.fontScale > 1.15f
     val colors = LocalAppColors.current
@@ -91,8 +92,8 @@ fun LevelChart(timeline: Timeline, ui: UiState, axis: @Composable () -> Unit) = 
     }
     val dots = remember(marks, ring) { marks.visibleDots(ring) }
     val description = remember(windows, steepest) {
-        "电量图。" + windows.joinToString("；") {
-            "${clock(it.span.from)} 到 ${clock(it.span.to)}，${it.from}% 到 ${it.to}%" + if (it === steepest) "，掉得最快" else ""
+        tr("电量图。", "Battery level chart. ") + windows.joinToString(tr("；", "; ")) {
+            tr("${clock(it.span.from)} 到 ${clock(it.span.to)}，${it.from}% 到 ${it.to}%", "${clock(it.span.from)} to ${clock(it.span.to)}, ${it.from}% to ${it.to}%") + if (it === steepest) tr("，掉得最快", ", the fastest drop") else ""
         }
     }
     Column {
@@ -142,9 +143,9 @@ fun LevelChart(timeline: Timeline, ui: UiState, axis: @Composable () -> Unit) = 
             Tip(picked, timeline, Modifier.fillMaxWidth())
         } else {
             if (steepest != null && spot == null) {
-                Note("${clock(steepest.span.from)} – ${clock(steepest.span.to)} 掉得最快，下降 ${steepest.drop}%")
+                Note(tr("${clock(steepest.span.from)} – ${clock(steepest.span.to)} 掉得最快，下降 ${steepest.drop}%", "Fastest drop: ${clock(steepest.span.from)} – ${clock(steepest.span.to)}, down ${steepest.drop}%"))
             }
-            Note("竖条是每段的高低范围，点按看详情")
+            Note(tr("竖条是每段的高低范围，点按看详情", "Bars show each stretch's high and low. Tap for details"))
         }
     }
 }
@@ -266,11 +267,11 @@ internal fun DrawScope.path(curve: Curve, range: Span, y: DrawScope.(Float) -> F
 private fun Tip(window: Stretch, timeline: Timeline, modifier: Modifier) = Column(
     modifier.background(MiuixTheme.colorScheme.onSurface, RoundedCornerShape(10.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
 ) {
-    val change = if (window.drop >= 0) "下降 ${window.drop}%" else "上升 ${-window.drop}%"
+    val change = if (window.drop >= 0) tr("下降 ${window.drop}%", "Down ${window.drop}%") else tr("上升 ${-window.drop}%", "Up ${-window.drop}%")
     Text(change, style = tabularStyle(), color = MiuixTheme.colorScheme.surfaceContainer, fontSize = 15.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold)
     Text("${clock(window.span.from)} – ${clock(window.span.to)} · ${window.from}% → ${window.to}%", style = tabularStyle(), color = MiuixTheme.colorScheme.surfaceContainer, fontSize = 12.sp, lineHeight = 18.sp)
     val off = timeline.offMs(window.span)
-    Text("亮屏 ${duration(window.span.ms - off)} · 熄屏 ${duration(off)}", style = tabularStyle(), color = MiuixTheme.colorScheme.surfaceContainer, fontSize = 12.sp, lineHeight = 18.sp)
+    Text(tr("亮屏 ${duration(window.span.ms - off)} · 熄屏 ${duration(off)}", "Screen on ${duration(window.span.ms - off)} · off ${duration(off)}"), style = tabularStyle(), color = MiuixTheme.colorScheme.surfaceContainer, fontSize = 12.sp, lineHeight = 18.sp)
 }
 
 /** 放在点的上方，左右不出图；上面放不下就放到点的下面。 */

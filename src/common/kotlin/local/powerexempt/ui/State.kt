@@ -17,10 +17,15 @@ import local.powerexempt.data.Report
 import local.powerexempt.data.Span
 import local.powerexempt.data.Tag
 import local.powerexempt.data.Timeline
+import local.powerexempt.data.tr
 import top.yukonga.miuix.kmp.basic.TopAppBarState
 
 /** 读系统数据的几条路。普通应用读不到这些统计，所以每条路都要用户先放行一次。 */
-enum class Way(val label: String) { Wireless("无线调试"), Shizuku("Shizuku"), Root("root") }
+enum class Way(private val zh: String, private val en: String) {
+    Wireless("无线调试", "Wireless debugging"), Shizuku("Shizuku", "Shizuku"), Root("root", "root");
+
+    val label get() = tr(zh, en)
+}
 
 /** 出了问题以后，主按钮做什么。 */
 enum class Fix { Retry, Pair, OpenDebugging }
@@ -29,23 +34,30 @@ enum class Fix { Retry, Pair, OpenDebugging }
 class Problem(val title: String, val hint: String, val action: String, val fix: Fix = Fix.Retry, val others: List<Way> = emptyList())
 
 /** 无线调试的配对走到哪一步，[over] 为真时已经停下。 */
-enum class PairStep(val text: String, val over: Boolean = false) {
-    Idle(""),
-    Waiting("正在等系统弹出配对码。请在“无线调试”里点“使用配对码配对设备”。"),
-    Ready("已找到配对弹窗。把 6 位配对码填进通知，或者分屏后填在这里。"),
-    Working("正在配对…"),
-    Wrong("配对码不对，或者弹窗已经关了。请再点一次“使用配对码配对设备”。"),
-    Done("配对成功，正在读取耗电统计…", over = true),
-    Unsaved("系统已经同意配对，但密钥没能存下来。请看看手机是不是没有空间了，再配对一次。", over = true),
-    Failed("系统的查找服务没有启动，找不到配对弹窗。请再点一次上面的按钮。", over = true),
-    TimedOut("等了三分钟，已经停下。准备好以后再点上面的按钮。", over = true),
+enum class PairStep(private val zh: String, private val en: String, val over: Boolean = false) {
+    Idle("", ""),
+    Waiting("正在等系统弹出配对码。请在“无线调试”里点“使用配对码配对设备”。", "Waiting for the system to show a pairing code. In Wireless debugging, tap “Pair device with pairing code”."),
+    Ready("已找到配对弹窗。把 6 位配对码填进通知，或者分屏后填在这里。", "Found the pairing dialog. Enter the 6-digit code in the notification, or use split screen and enter it here."),
+    Working("正在配对…", "Pairing…"),
+    Wrong("配对码不对，或者弹窗已经关了。请再点一次“使用配对码配对设备”。", "That code was wrong, or the dialog has closed. Tap “Pair device with pairing code” again."),
+    Done("配对成功，正在读取耗电统计…", "Paired. Reading battery stats…", over = true),
+    Unsaved("系统已经同意配对，但密钥没能存下来。请看看手机是不是没有空间了，再配对一次。", "The system accepted the pairing, but the key couldn't be saved. Check that the phone has free storage, then pair again.", over = true),
+    Failed("系统的查找服务没有启动，找不到配对弹窗。请再点一次上面的按钮。", "The system's discovery service didn't start, so the pairing dialog can't be found. Tap the button above again.", over = true),
+    TimedOut("等了三分钟，已经停下。准备好以后再点上面的按钮。", "Stopped after waiting three minutes. Tap the button above when you're ready.", over = true),
+    ;
+
+    val text get() = tr(zh, en)
 }
 
 /** 打开对应页面才读的数据，命令较慢。 */
 enum class Extra(vararg val queries: Query) { Timeline(Query.History), Processes(Query.ProcessLog, Query.Memory) }
 
 /** 应用不在屏幕上时，隔多久自动读一次。系统最短只给 15 分钟。 */
-enum class Every(val label: String, val minutes: Int) { Off("关闭", 0), Quarter("15 分钟", 15), Half("30 分钟", 30), Hour("1 小时", 60) }
+enum class Every(private val zh: String, private val en: String, val minutes: Int) {
+    Off("关闭", "Off", 0), Quarter("15 分钟", "15 min", 15), Half("30 分钟", "30 min", 30), Hour("1 小时", "1 hour", 60);
+
+    val label get() = tr(zh, en)
+}
 
 /** 一次后台刷新。没读成时 [failure] 是原因。 */
 class BackgroundRun(val at: Long, val failure: String?)
@@ -121,8 +133,11 @@ fun Needs(extra: Extra, report: Report, source: Source, ui: UiState) {
 /** 是不是还等得到：正在读，或者正在刷新，读完就有。 */
 fun Source.awaits(extra: Extra) = extra in loading || busy != null
 
-enum class Sort(val tab: String, val label: String) {
-    Total("总计", "总耗电"), Background("后台", "后台耗电"), ScreenOff("熄屏", "熄屏耗电"), Wakeups("唤醒", "唤醒次数");
+enum class Sort(private val zhTab: String, private val enTab: String, private val zhLabel: String, private val enLabel: String) {
+    Total("总计", "Total", "总耗电", "Total drain"), Background("后台", "Background", "后台耗电", "Background drain"), ScreenOff("熄屏", "Screen off", "熄屏耗电", "Screen-off drain"), Wakeups("唤醒", "Wakeups", "唤醒次数", "Wakeup count");
+
+    val tab get() = tr(zhTab, enTab)
+    val label get() = tr(zhLabel, enLabel)
 
     fun of(app: AppUsage) = when (this) {
         Total -> app.totalMah
@@ -132,7 +147,11 @@ enum class Sort(val tab: String, val label: String) {
     }
 }
 
-enum class Tab(val label: String) { Overview("概览"), Apps("应用"), Timeline("时间线"), System("系统") }
+enum class Tab(private val zh: String, private val en: String) {
+    Overview("概览", "Overview"), Apps("应用", "Apps"), Timeline("时间线", "Timeline"), System("系统", "System");
+
+    val label get() = tr(zh, en)
+}
 
 /** 盖在主页签上面的页面。 */
 sealed interface Page {

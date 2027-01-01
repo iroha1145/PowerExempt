@@ -42,6 +42,7 @@ import local.powerexempt.adb.Identity
 import local.powerexempt.adb.NotPaired
 import local.powerexempt.adb.pair
 import local.powerexempt.data.Query
+import local.powerexempt.data.tr
 import local.powerexempt.ui.Fix
 
 /** 系统在局域网里广播的两种服务：弹着配对码时的配对端口，和无线调试本身的端口。端口号每次都变。 */
@@ -173,7 +174,7 @@ class KeyStore(context: Context) {
 /** 和系统的配对弹窗配对。失败时抛出 [IOException]，码不对是其中的 WrongCode。 */
 fun pairWith(port: Int, code: String, identity: Identity) {
     val socket = dial(port) ?: throw IOException("配对弹窗已经关了")
-    socket.use { pair(it, code, identity, "耗电透视") { tls -> SSLSockets.exportKeyingMaterial(tls, EXPORT_LABEL, null, EXPORT_SIZE)!! } }
+    socket.use { pair(it, code, identity, tr("耗电透视", "Battery Lens")) { tls -> SSLSockets.exportKeyingMaterial(tls, EXPORT_LABEL, null, EXPORT_SIZE)!! } }
 }
 
 /**
@@ -210,12 +211,12 @@ class WirelessReader(private val context: Context, private val identity: Identit
             try {
                 return linked().talk.ask(queries)
             } catch (e: TooSlow) {
-                throw ReadFailure("系统太久没有回应", "手机可能正忙，请稍后再试。")
+                throw ReadFailure(tr("系统太久没有回应", "The system took too long to respond"), tr("手机可能正忙，请稍后再试。", "The phone may be busy. Try again later."))
             } catch (e: IOException) {
                 currentCoroutineContext().ensureActive()
                 close()
                 // 闲着的时候连接可能已经断了，重连一次再读。
-                if (last) throw ReadFailure("无线调试断开了", "请确认无线调试还开着，再试一次。")
+                if (last) throw ReadFailure(tr("无线调试断开了", "Wireless debugging disconnected"), tr("请确认无线调试还开着，再试一次。", "Make sure wireless debugging is still on, then try again."))
             }
         }
         error("上面一定会返回或抛出")
@@ -226,7 +227,7 @@ class WirelessReader(private val context: Context, private val identity: Identit
     }
 
     private suspend fun linked(): Link = connecting.withLock {
-        if (stopped) throw ReadFailure("后台服务已经停了", "点刷新会重新连接无线调试。")
+        if (stopped) throw ReadFailure(tr("后台服务已经停了", "Background service has stopped"), tr("点刷新会重新连接无线调试。", "Tap refresh to reconnect over wireless debugging."))
         link?.takeIf { it.alive() } ?: withContext(Dispatchers.IO) {
             reach().also {
                 link = it
@@ -245,17 +246,17 @@ class WirelessReader(private val context: Context, private val identity: Identit
             contact.save(direct.talk.say(CommandProcess.START))
         } catch (e: IOException) {
             direct.close()
-            throw ReadFailure("无线调试断开了", "请确认无线调试还开着，再试一次。")
+            throw ReadFailure(tr("无线调试断开了", "Wireless debugging disconnected"), tr("请确认无线调试还开着，再试一次。", "Make sure wireless debugging is still on, then try again."))
         }
         val fresh = (if (started) contact.dial() else null) ?: return direct
         direct.close()
         return Link(fresh)
     }
 
-    private fun away() = ReadFailure("后台服务不在", "应用不在屏幕上时不会去连无线调试，请重试。")
+    private fun away() = ReadFailure(tr("后台服务不在", "Background service isn't running"), tr("应用不在屏幕上时不会去连无线调试，请重试。", "The app doesn't connect to wireless debugging while it's off screen. Please try again."))
 
     private suspend fun findPort(): Int = withTimeoutOrNull(FIND_MS) { context.localPorts(CONNECT_SERVICE).filterNotNull().firstOrNull { dial(it)?.close() != null } }
-        ?: throw ReadFailure("没有找到无线调试", "请连上 Wi-Fi，在开发者选项里打开“无线调试”，再回到这里。重启手机或换 Wi-Fi 后，系统可能会关掉它。", "去打开", Fix.OpenDebugging)
+        ?: throw ReadFailure(tr("没有找到无线调试", "Wireless debugging not found"), tr("请连上 Wi-Fi，在开发者选项里打开“无线调试”，再回到这里。重启手机或换 Wi-Fi 后，系统可能会关掉它。", "Connect to Wi-Fi, turn on Wireless debugging in Developer options, then come back here. The system may turn it off after a restart or a change of Wi-Fi network."), tr("去打开", "Turn on"), Fix.OpenDebugging)
 
     private suspend fun open(port: Int, retry: Boolean = true): AdbStream = try {
         val socket = dial(port) ?: throw IOException("端口关了")
@@ -266,12 +267,12 @@ class WirelessReader(private val context: Context, private val identity: Identit
         // 接下来有的命令要跑几十秒，这期间没有数据是正常的，改由 Conversation 管时间。
         AdbStream(socket, identity, commandLine(context)).also { socket.soTimeout = 0 }
     } catch (e: NotPaired) {
-        if (!retry) throw ReadFailure("需要重新配对", "系统不认耗电透视的配对记录了。可能是配对满了 7 天，系统自动清掉了，也可能是在“已配对的设备”里删了。", "重新配对", Fix.Pair)
+        if (!retry) throw ReadFailure(tr("需要重新配对", "Pairing needed again"), tr("系统不认耗电透视的配对记录了。可能是配对满了 7 天，系统自动清掉了，也可能是在“已配对的设备”里删了。", "The system no longer recognizes Battery Lens's pairing. It may have been cleared automatically after 7 days, or removed under “Paired devices”."), tr("重新配对", "Pair again"), Fix.Pair)
         // 刚配对完，系统可能还没把密钥存好。
         delay(1_000)
         open(port, retry = false)
     } catch (e: IOException) {
-        throw ReadFailure("连不上无线调试", "请把“无线调试”关掉再打开，然后重试。")
+        throw ReadFailure(tr("连不上无线调试", "Can't connect to wireless debugging"), tr("请把“无线调试”关掉再打开，然后重试。", "Turn Wireless debugging off and on again, then retry."))
     }
 
     /** 可以在主线程上调用。 */

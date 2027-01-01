@@ -42,7 +42,9 @@ import local.powerexempt.data.componentName
 import local.powerexempt.data.count
 import local.powerexempt.data.mah
 import local.powerexempt.data.percent
+import local.powerexempt.data.plural
 import local.powerexempt.data.spaced
+import local.powerexempt.data.tr
 import local.powerexempt.data.uidText
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
@@ -61,18 +63,18 @@ private val SortBarHeight = 48.dp
 fun AppsPage(report: Report, source: Source, ui: UiState, selected: String?) {
     val apps = remember(report, ui.sort, ui.tags, ui.thirdPartyOnly, ui.runningOnly, ui.component) { ui.filter(report) }
     val subtitle = when {
-        ui.component != null -> spaced("${componentName(ui.component!!)} · ${apps.size} / ${report.apps.size} 项")
-        ui.filterCount > 0 -> "已筛出 ${apps.size} / ${report.apps.size} 项"
-        else -> "共 ${apps.size} 项"
+        ui.component != null -> spaced(tr("${componentName(ui.component!!)} · ${apps.size} / ${report.apps.size} 项", "${componentName(ui.component!!)} · ${apps.size} of ${report.apps.size}"))
+        ui.filterCount > 0 -> tr("已筛出 ${apps.size} / ${report.apps.size} 项", "Showing ${apps.size} of ${report.apps.size}")
+        else -> tr("共 ${apps.size} 项", "${apps.size} ${plural(apps.size, "item")}")
     }
     SubPage(
         ui, "apps",
-        title = "应用",
+        title = tr("应用", "Apps"),
         subtitle = subtitle,
         largeTitle = true,
         spacing = 0.dp,
         actions = {
-            BarButton(MiuixIcons.Symbol.Search, "搜索") { ui.searching = true }
+            BarButton(MiuixIcons.Symbol.Search, tr("搜索", "Search")) { ui.searching = true }
             HGap(8.dp)
             FilterButton(ui)
         },
@@ -111,7 +113,7 @@ private fun SortBar(report: Report, ui: UiState, backdrop: LayerBackdrop, listSt
 @Composable
 private fun FilterButton(ui: UiState) = Box {
     BarButton(
-        MiuixIcons.Symbol.Filter, if (ui.filterCount > 0) "筛选，已选 ${ui.filterCount} 项" else "筛选",
+        MiuixIcons.Symbol.Filter, if (ui.filterCount > 0) tr("筛选，已选 ${ui.filterCount} 项", "Filter, ${ui.filterCount} selected") else tr("筛选", "Filter"),
         tint = if (ui.filterCount > 0) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
     ) { ui.filtering = true }
     if (ui.filterCount > 0) {
@@ -154,7 +156,7 @@ private fun AppRow(app: AppUsage, icon: ImageBitmap?, sort: Sort, max: Double, h
                 Text(app.label, Modifier.weight(1f, fill = false), fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 ExemptPill(app)
             }
-            if (sort == Sort.Wakeups) ValueWithUnit(count(app.wakeups), "次", 16, 11) else ValueWithUnit(about + mah(value), "mAh", 16, 11)
+            if (sort == Sort.Wakeups) ValueWithUnit(count(app.wakeups), tr("次", "times"), 16, 11) else ValueWithUnit(about + mah(value), "mAh", 16, 11)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
             if (heavy) Dot(colors.background, size = 7.dp)
@@ -172,7 +174,7 @@ private fun AppRow(app: AppUsage, icon: ImageBitmap?, sort: Sort, max: Double, h
         } else if (app.totalMah > 0) {
             SegmentBar(
                 listOf(app.foregroundMah to colors.foreground, app.otherMah to colors.neutral, app.backgroundMah to colors.background),
-                Modifier.padding(top = 4.dp).describe("前台 ${mah(app.foregroundMah)}，后台 ${mah(app.backgroundMah)}"),
+                Modifier.padding(top = 4.dp).describe(tr("前台 ${mah(app.foregroundMah)}，后台 ${mah(app.backgroundMah)}", "Foreground ${mah(app.foregroundMah)}, background ${mah(app.backgroundMah)}")),
                 fraction = if (max > 0) app.totalMah / max else 0.0, height = 5.dp,
             )
         }
@@ -186,26 +188,26 @@ private fun ExemptPill(app: AppUsage) {
     if (exempt.isEmpty()) return
     val level = if (exempt.any { it.level == TagLevel.Strong }) TagLevel.Strong else TagLevel.Partial
     val colors = LocalAppColors.current
-    Pill("${exempt.size} 项豁免", colors.tag(level), colors.tagFill(level))
+    Pill(tr("${exempt.size} 项豁免", "Exempt ×${exempt.size}"), colors.tag(level), colors.tagFill(level))
 }
 
 private fun subtitle(app: AppUsage, sort: Sort, component: String?): String = listOfNotNull(
     when {
-        app.unattributed -> "${app.processCpuMs.size} 个原生进程与公共耗电"
-        app.estimated && app.cpuMs > 0 -> "CPU 占 ${uidText(app.uid)} ${percent(app.cpuMs.toDouble(), app.uidCpuMs.toDouble())}"
-        app.estimated -> "未记录运行"
-        app.totalMah <= 0 -> "无耗电记录"
-        component != null && sort == Sort.Total -> "占比 ${percent(app.components[component] ?: 0.0, app.totalMah)} · 总计 ${mah(app.totalMah)} mAh"
-        component != null && sort == Sort.Background -> "后台总计 ${mah(app.backgroundMah)} mAh"
-        sort == Sort.Background -> "占比 ${percent(app.backgroundMah, app.totalMah)} · 总计 ${mah(app.totalMah)} mAh"
-        sort == Sort.Total -> "后台 ${percent(app.backgroundMah, app.totalMah)}"
-        else -> "总计 ${mah(app.totalMah)} mAh"
+        app.unattributed -> tr("${app.processCpuMs.size} 个原生进程与公共耗电", "${app.processCpuMs.size} native ${plural(app.processCpuMs.size, "process", "processes")} and shared drain")
+        app.estimated && app.cpuMs > 0 -> tr("CPU 占 ${uidText(app.uid)} ${percent(app.cpuMs.toDouble(), app.uidCpuMs.toDouble())}", "${percent(app.cpuMs.toDouble(), app.uidCpuMs.toDouble())} of ${uidText(app.uid)} CPU time")
+        app.estimated -> tr("未记录运行", "No run time recorded")
+        app.totalMah <= 0 -> tr("无耗电记录", "No drain recorded")
+        component != null && sort == Sort.Total -> tr("占比 ${percent(app.components[component] ?: 0.0, app.totalMah)} · 总计 ${mah(app.totalMah)} mAh", "Share ${percent(app.components[component] ?: 0.0, app.totalMah)} · total ${mah(app.totalMah)} mAh")
+        component != null && sort == Sort.Background -> tr("后台总计 ${mah(app.backgroundMah)} mAh", "Background total ${mah(app.backgroundMah)} mAh")
+        sort == Sort.Background -> tr("占比 ${percent(app.backgroundMah, app.totalMah)} · 总计 ${mah(app.totalMah)} mAh", "Share ${percent(app.backgroundMah, app.totalMah)} · total ${mah(app.totalMah)} mAh")
+        sort == Sort.Total -> tr("后台 ${percent(app.backgroundMah, app.totalMah)}", "Background ${percent(app.backgroundMah, app.totalMah)}")
+        else -> tr("总计 ${mah(app.totalMah)} mAh", "Total ${mah(app.totalMah)} mAh")
     },
-    if (sort != Sort.Wakeups && app.wakeups > 0) "唤醒 ${count(app.wakeups)} 次" else null,
+    if (sort != Sort.Wakeups && app.wakeups > 0) tr("唤醒 ${count(app.wakeups)} 次", "${count(app.wakeups)} ${plural(app.wakeups, "wakeup")}") else null,
     if (app.runState != RunState.Stopped) app.runState.label else null,
 ).joinToString(" · ")
 
 @Composable
 fun Empty() = Card(Modifier.lifted(Level.Card, CardShape).fillMaxWidth(), cornerRadius = CardRadius, insideMargin = PaddingValues(vertical = 36.dp)) {
-    Text("无匹配应用", Modifier.fillMaxWidth(), color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 14.sp, textAlign = TextAlign.Center)
+    Text(tr("无匹配应用", "No matching apps"), Modifier.fillMaxWidth(), color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 14.sp, textAlign = TextAlign.Center)
 }

@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.dp
 import kotlin.system.exitProcess
 import local.powerexempt.data.AppUsage
 import local.powerexempt.data.Curve
+import local.powerexempt.data.Lang
 import local.powerexempt.data.UidStats
 import local.powerexempt.data.Ammeter
 import local.powerexempt.data.Battery
@@ -77,6 +78,8 @@ private fun check(name: String, ok: Boolean, detail: String = "") {
 
 /** 解析、排版规则和折叠状态保留的自动检查。[args] 选一组，五组可以同时跑。用法：tools/check.sh */
 fun main(args: Array<String>) {
+    // 检查都对着中文文案写，不跟这台电脑的系统语言走。
+    Lang.pinned = false
     val output = Sample.output()
     val report = Parser(output) { Sample.labels[it] ?: it }.parse()
     val history = parseTimeline(output.getValue(Query.History))
